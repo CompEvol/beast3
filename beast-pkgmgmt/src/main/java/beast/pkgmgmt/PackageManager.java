@@ -717,6 +717,34 @@ public class PackageManager {
 	}
 
 	/**
+	 * @return the installed packages that are not loaded, by name, each with the reason,
+	 * e.g. "needs module commons.math3"; empty before packages are loaded
+	 */
+	public static Map<String, String> getExcludedPackages() {
+		Map<String, String> excluded = new LinkedHashMap<>();
+		if (loadPlan != null) {
+			for (LoadPlan.Excluded e : loadPlan.excluded()) {
+				excluded.put(e.copy().name(), e.reason());
+			}
+		}
+		return excluded;
+	}
+
+	/**
+	 * @return the modules of loaded packages that are left out, one line each, with the
+	 * reason; empty before packages are loaded
+	 */
+	public static List<String> getDroppedModules() {
+		List<String> dropped = new ArrayList<>();
+		if (loadPlan != null) {
+			for (LoadPlan.DroppedModule d : loadPlan.droppedModules()) {
+				dropped.add("module " + d.module() + " of " + d.packageName() + ": " + d.reason());
+			}
+		}
+		return dropped;
+	}
+
+	/**
 	 * Decide what to load (the {@link Planner}), load it as module layers (the {@link Loader})
 	 * and register them with {@link BEASTClassLoader}. Reports what was loaded and what was not,
 	 * with the reason; {@code packagemanager -plan} gives the full plan with its warnings.

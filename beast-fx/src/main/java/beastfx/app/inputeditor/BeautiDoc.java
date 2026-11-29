@@ -941,8 +941,33 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
             }
             dirs.add(path);
         }
-        dirs.addAll(PackageManager.getBeastDirectories());
+        // a package that is installed but not loaded has no classes for its templates to
+        // refer to: merging them would stop BEAUti from starting
+        Set<String> excluded = PackageManager.getExcludedPackages().keySet();
+        for (String dir : PackageManager.getBeastDirectories()) {
+            String packageName = excluded.isEmpty() ? null : packageNameOf(dir);
+            if (packageName != null && excluded.contains(packageName)) {
+                Log.warning.println("Skipping templates in " + dir + ": package " + packageName + " is not loaded");
+            } else {
+                dirs.add(dir);
+            }
+        }
         return dirs;
+    }
+
+    /** @return the package name in the {@code version.xml} of a package folder, or null
+     *  if the folder has none or it cannot be read */
+    private static String packageNameOf(String dir) {
+        File versionFile = new File(dir, "version.xml");
+        if (!versionFile.isFile()) {
+            return null;
+        }
+        try {
+            Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(versionFile);
+            return doc.getDocumentElement().getAttribute("name");
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** Enumerate every {@code fxtemplates/*.xml} available on the filesystem and
@@ -1446,6 +1471,14 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
                 mcmc.setValue(beastObject, this);
             } else if (beastObject instanceof BeautiConfig) {
                 beautiConfig = (BeautiConfig) beastObject;
+                if (beautiConfig.subTemplates == null) {
+                    // parseTemplate() reports a failed initAndValidate() on the console and
+                    // carries on, which leaves the configuration half made
+                    throw new XMLParserException("the BEAUti template could not be set up: one of the "
+                            + "templates, most likely one that comes with a package, failed to initialise. "
+                            + "The console has the details. Uninstalling or updating the package named there "
+                            + "should let BEAUti start again.");
+                }
                 beautiConfig.setDoc(this);
             } else {
                 Log.warning.println("template item " + beastObject.getID() + " is ignored");

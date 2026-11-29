@@ -416,7 +416,7 @@ public class JPackageDialog extends DialogPane {
                 Alert.showMessageDialog(null, "Package(s) "
                         + installedPackageNames + " installed. "
                         + "Note that any changes to the BEAUti "
-                        + "interface will\n not appear until a "
+                        + "interface will not appear until a "
                         + "new document is created or BEAUti is "
                         + "restarted.");
         });
@@ -481,7 +481,7 @@ public class JPackageDialog extends DialogPane {
                 Alert.showMessageDialog(null, "Package(s) "
                         + removedPackageNames.toString() + " removed. "
                         + "Note that any changes to the BEAUti "
-                        + "interface will\n not appear until a "
+                        + "interface will not appear until a "
                         + "new document is created or BEAUti is "
                         + "restarted.");
         });
@@ -531,7 +531,7 @@ public class JPackageDialog extends DialogPane {
                 Alert.showMessageDialog(dataTable, "By default, packages are installed in \n\n" + getPackageUserDir() +
                         "\n\nand are available only to you.\n" +
                         "\nPackages can also be moved manually to \n\n" + getPackageSystemDir() +
-                        "\n\nwhich makes them available to all users\n"
+                        "\n\nwhich makes them available to all users"
                         + "on your system.", "Repository directory", null);
             });
         box.getChildren().add(button);

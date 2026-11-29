@@ -120,8 +120,29 @@ public class Beauti extends Application {
 		BeautiTabPane.main2(args, primaryStage, doc);
         
 		primaryStage.show();
-        
+
         FXUtils.endSplashScreen();
+        reportPackagesNotLoaded(primaryStage);
+    }
+
+    /**
+     * Tell the user which installed packages, or parts of them, are not loaded and why:
+     * otherwise this is only on the console, and the package is silently missing from BEAUti.
+     */
+    private void reportPackagesNotLoaded(Stage primaryStage) {
+        java.util.Map<String, String> excluded = PackageManager.getExcludedPackages();
+        java.util.List<String> dropped = PackageManager.getDroppedModules();
+        if ((excluded.isEmpty() && dropped.isEmpty()) || isBatchRun()) {
+            return;
+        }
+        StringBuilder message = new StringBuilder();
+        excluded.forEach((name, reason) -> message.append(name).append(": ").append(reason).append('\n'));
+        dropped.forEach(line -> message.append(line).append('\n'));
+        message.append("\nBEAUti works without them. Updating or reinstalling these packages "
+                + "(File > Manage Packages) may fix this; otherwise please report it to the package's author.");
+        javafx.scene.Parent parent =primaryStage.getScene() == null ? null : primaryStage.getScene().getRoot();
+        beastfx.app.util.Alert.showMessageDialog(parent, message.toString(),
+                "Some installed packages could not be loaded", beastfx.app.util.Alert.WARNING_MESSAGE);
     }
 
     private void showSplash(
