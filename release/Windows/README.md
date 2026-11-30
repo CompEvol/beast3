@@ -41,12 +41,15 @@ Produces: `release/dist/BEAST.v<version>.Windows.x86_64.zip`
 
 ```
 BEAST.v<version>/
-  beast.exe, beauti.exe, …   double-clickable native launchers (jpackage)
+  beast.exe, beauti.exe, treeannotator.exe, logcombiner.exe, applauncher.exe,
+  densitree.exe     double-clickable native launchers (jpackage); the command-line
+                    tools packagemanager and loganalyser have only a .bat (#339, #340)
   bat/              .bat launchers (beast.bat, beauti.bat, treeannotator.bat,
                     logcombiner.bat, applauncher.bat, packagemanager.bat,
                     loganalyser.bat, densitree.bat)
   app/              boot-layer JARs (beast-pkgmgmt + deps, DensiTree.jar)
-                    + patched .cfg files (module-path mode)
+                    + patched .cfg files (module-path mode; densitree.cfg stays
+                    in classpath mode with DensiTree.jar alone)
   app/packages/     beast-base and beast-fx package ZIPs — seeded into
                     %USERPROFILE%\BEAST\2.8\ on first run, loaded as plugin layers
   app/resolver/     Maven resolver JARs, on the classpath (#297)
