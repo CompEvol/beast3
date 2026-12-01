@@ -33,6 +33,11 @@ public record LoadPlan(List<InstalledPackage> loaded, List<PlannedModule> module
 
     public record Excluded(InstalledPackage copy, String reason) {}
 
+    /** whether this version of the package is the copy that is loaded */
+    public boolean isLoaded(String name, Version version) {
+        return loaded.stream().anyMatch(p -> p.name().equals(name) && p.version().compareTo(version) == 0);
+    }
+
     public Optional<InstalledPackage> loadedPackage(String name) {
         return loaded.stream().filter(p -> p.name().equals(name)).findFirst();
     }

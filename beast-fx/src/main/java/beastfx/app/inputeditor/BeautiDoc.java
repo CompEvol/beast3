@@ -941,7 +941,9 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
             }
             dirs.add(path);
         }
-        dirs.addAll(PackageManager.getBeastDirectories());
+        // only the packages that are loaded: the templates of one that is installed but not
+        // loaded refer to classes that do not exist, and stop BEAUti from starting (#343)
+        dirs.addAll(PackageManager.getLoadedPackageDirectories());
         return dirs;
     }
 
