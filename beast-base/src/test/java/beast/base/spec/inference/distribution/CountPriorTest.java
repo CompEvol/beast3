@@ -10,9 +10,13 @@ import java.util.List;
 import org.apache.commons.statistics.distribution.PoissonDistribution;
 import org.junit.jupiter.api.Test;
 
+import beast.base.spec.domain.Int;
 import beast.base.spec.domain.NonNegativeReal;
+import beast.base.spec.domain.PositiveReal;
+import beast.base.spec.domain.Real;
 import beast.base.spec.inference.operator.BitFlipOperator;
 import beast.base.spec.inference.parameter.BoolVectorParam;
+import beast.base.spec.inference.parameter.IntScalarParam;
 import beast.base.spec.inference.parameter.RealScalarParam;
 
 /**
@@ -223,5 +227,41 @@ class CountPriorTest {
         new CountPrior(indicators, poisson());
         assertThrows(IllegalArgumentException.class, uniform::proposal);
         assertEquals(0.0, byDefault.proposal(), 0.0);
+    }
+
+    /**
+     * A continuous count, e.g. Bounded Real or Offset Real picked in BEAUti, is reported when
+     * the prior is set up: before, it passed beast -validate and failed with a
+     * ClassCastException at the start of the run (#347).
+     */
+    @Test
+    void continuousCountIsRejected() {
+        OffsetReal<?> offset = new OffsetReal<>();
+        offset.initByName("distribution", new LogNormal(null, new RealScalarParam<>(0.0, Real.INSTANCE),
+                new RealScalarParam<>(1.0, PositiveReal.INSTANCE)), "offset", new RealScalarParam<>(0.0, Real.INSTANCE));
+        ScalarDistribution<?, ?>[] continuous = {
+                new Normal(null, new RealScalarParam<>(0.0, Real.INSTANCE), new RealScalarParam<>(1.0, PositiveReal.INSTANCE)),
+                offset};
+        for (ScalarDistribution<?, ?> count : continuous) {
+            CountPrior prior = new CountPrior();
+            prior.setID("RRateChangesPrior");
+            Throwable e = assertThrows(RuntimeException.class, () -> prior.initByName("param", new BoolVectorParam(new boolean[4]), "count", count));
+            assertTrue(e.getMessage().contains("must be a distribution on whole numbers"), count.getClass().getSimpleName() + ": " + e);
+        }
+    }
+
+    /** any distribution on whole numbers will do, including IntUniform, which says it is one */
+    @Test
+    void integerCountsAreAccepted() {
+        IntUniform uniform = new IntUniform();
+        uniform.initByName("lower", new IntScalarParam<>(0, Int.INSTANCE), "upper", new IntScalarParam<>(3, Int.INSTANCE));
+        assertTrue(uniform.isIntegerDistribution());
+        OffsetInt<?> offset = new OffsetInt<>();
+        offset.initByName("distribution", poisson(), "offset", new IntScalarParam<>(1, Int.INSTANCE));
+        for (ScalarDistribution<?, ?> count : new ScalarDistribution<?, ?>[] {poisson(), uniform, offset}) {
+            CountPrior prior = new CountPrior();
+            assertDoesNotThrow(() -> prior.initByName("param", new BoolVectorParam(new boolean[4]), "count", count),
+                    count.getClass().getSimpleName());
+        }
     }
 }

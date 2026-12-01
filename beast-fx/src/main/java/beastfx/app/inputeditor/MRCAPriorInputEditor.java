@@ -26,9 +26,11 @@ import beast.base.evolution.alignment.Taxon;
 import beast.base.evolution.alignment.TaxonSet;
 import beast.base.evolution.operator.TipDatesRandomWalker;
 import beast.base.spec.domain.PositiveReal;
+import beast.base.spec.domain.Real;
 import beast.base.spec.evolution.tree.MRCAPrior;
 import beast.base.spec.inference.distribution.Gamma;
 import beast.base.spec.inference.parameter.RealScalarParam;
+import beast.base.evolution.tree.TraitSet;
 import beast.base.evolution.tree.Tree;
 import beast.base.inference.CompoundDistribution;
 import beast.base.inference.Distribution;
@@ -51,6 +53,58 @@ public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandB
 	@Override
 	public Class<?> type() {
 		return MRCAPrior.class;
+	}
+
+	/**
+	 * The choices for the distribution of an MRCA prior: none (monophyly only), and the
+	 * distributions for the time of the node, each once (#346). The current distribution is
+	 * kept, so the box can show it. The order and anything else about the choices is as the
+	 * input editor factory gives them for this input.
+	 */
+	private List<BeautiSubTemplate> availableDistributions(MRCAPrior prior) {
+		Set<String> fitting = new HashSet<>();
+		Set<String> fittingClasses = new HashSet<>();
+		for (BeautiSubTemplate template : ScalarDistributionInputEditor.templatesFor(doc, prior, nodeTimeDomain(prior))) {
+			fitting.add(template.getID());
+			fittingClasses.add(template.classInput.get());
+		}
+		// a current distribution that does not fit, e.g. Normal on ages from an older XML
+		String misfit = prior.distInput.get() != null ? prior.distInput.get().getClass().getName() : null;
+		if (fittingClasses.contains(misfit)) {
+			misfit = null;
+		}
+		List<BeautiSubTemplate> offered = new ArrayList<>();
+		for (BeautiSubTemplate template : doc.getInputEditorFactory().getAvailableTemplates(prior.distInput, prior, null, doc)) {
+			boolean isMisfit = misfit != null && misfit.equals(template.classInput.get());
+			if (template.classInput.get() == null || fitting.contains(template.getID()) || isMisfit) {
+				offered.add(template);
+				if (isMisfit) {
+					// one template for it is enough
+					misfit = null;
+				}
+			}
+		}
+		return offered;
+	}
+
+	/**
+	 * The domain of the time an MRCA prior is on (Tree.getDate()): an age, which is positive,
+	 * unless the tips have forward dates (trait "date" or "date-forward"), when it is a date,
+	 * which is negative before year 0.
+	 */
+	static Class<?> nodeTimeDomain(MRCAPrior prior) {
+		Tree tree = prior.treeInput.get();
+		if (tree != null) {
+			// the traits rather than tree.getDateTrait(), which is worked out once
+			for (TraitSet trait : tree.m_traitList.get()) {
+				if (trait.isDateTrait()) {
+					String name = trait.getDateType();
+					return TraitSet.DATE_TRAIT.equals(name) || TraitSet.DATE_FORWARD_TRAIT.equals(name)
+							? Real.class : PositiveReal.class;
+				}
+			}
+		}
+		return PositiveReal.class;
 	}
 
 	@Override
@@ -123,17 +177,17 @@ public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandB
 
         }
 
-        List<BeautiSubTemplate> availableBEASTObjects = doc.getInputEditorFactory().getAvailableTemplates(prior.distInput, prior, null, doc);
+        List<BeautiSubTemplate> availableBEASTObjects = availableDistributions(prior);
         ComboBox<BeautiSubTemplate> comboBox = new ComboBox<>();
         comboBox.getItems().addAll(availableBEASTObjects.toArray(new BeautiSubTemplate[]{}));
         comboBox.setId(text+".distr");
 
         if (prior.distInput.get() != null) {
-            String id = prior.distInput.get().getID();
-            //id = BeautiDoc.parsePartition(id);
-            id = id.substring(0, id.indexOf('.'));
+            // by class: the ID need not start with the class name, e.g. a calibration from XML
+            String className = prior.distInput.get().getClass().getName();
             for (BeautiSubTemplate template : availableBEASTObjects) {
-                if (template.classInput.get() != null && template.shortClassName.equals(id)) {
+                if (template.classInput.get() != null && template._class != null
+                		&& template._class.getName().equals(className)) {
                     comboBox.setValue(template);
                 }
             }

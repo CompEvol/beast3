@@ -34,9 +34,12 @@ import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
+import java.lang.reflect.WildcardType;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -81,24 +84,7 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
     		// the templates are only used to populate the combo box, so they can be
     		// collected even when there is no distribution to edit yet, in which case
     		// the object owning the input takes its place
-    		BEASTInterface templateOwner = currentDist != null ? currentDist : beastObject;
-    		Input<ScalarDistribution<?,?>> _input = new Input<>("param", "dummy input");
-        	_input.setType(ScalarDistribution.class);
-        	List<BeautiSubTemplate> templates = doc.getInputEditorFactory().getAvailableTemplates(_input, beastObject, null, doc);
-
-        	List<ScalarDistribution<?,?>> instances = new ArrayList<>();
-        	List<Class<?>> domains = new ArrayList<>();
-            PartitionContext context = contextFor(currentDist);
-        	for (BeautiSubTemplate template : templates) {
-            	ScalarDistribution<?,?> newDist = (ScalarDistribution<?,?>) template.createSubNet(context, templateOwner, _input, true);
-            	instances.add(newDist);
-            	domains.add(getDomain(newDist));
-        	}
-        	// only publish the caches once they are complete, so that a failure
-        	// half way cannot leave them inconsistent for later editors
-        	templateInstances = instances;
-        	templateDomains = domains;
-        	scalarTemplates = templates;
+    		collectTemplates(doc, beastObject, currentDist != null ? currentDist : beastObject, contextFor(currentDist));
     	}
     	
     	
@@ -274,7 +260,72 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
 	}
 
 
-	private Class<?> getDomain(ScalarDistribution<?, ?> value) {
+	/**
+	 * Collects the ScalarDistribution templates, an instance of each and the domain of each,
+	 * into the static caches, which are shared by all editors.
+	 * @param owner the object owning the input a distribution is chosen for
+	 * @param templateOwner the object the template instances are created for
+	 */
+	private static void collectTemplates(BeautiDoc doc, BEASTInterface owner, BEASTInterface templateOwner,
+			PartitionContext context) {
+		Input<ScalarDistribution<?,?>> _input = new Input<>("param", "dummy input");
+		_input.setType(ScalarDistribution.class);
+		List<BeautiSubTemplate> templates = doc.getInputEditorFactory().getAvailableTemplates(_input, owner, null, doc);
+
+		List<ScalarDistribution<?,?>> instances = new ArrayList<>();
+		List<Class<?>> domains = new ArrayList<>();
+		for (BeautiSubTemplate template : templates) {
+			ScalarDistribution<?,?> newDist = (ScalarDistribution<?,?>) template.createSubNet(context, templateOwner, _input, true);
+			instances.add(newDist);
+			domains.add(getDomain(newDist));
+		}
+		// only publish the caches once they are complete, so that a failure
+		// half way cannot leave them inconsistent for later editors
+		templateInstances = instances;
+		templateDomains = domains;
+		scalarTemplates = templates;
+	}
+
+	/**
+	 * The templates for a distribution on values of the given domain, as the combo box of a
+	 * distribution that is not inside a Bounded or Offset offers them: distributions whose
+	 * domain fits, and Bounded and Offset for values of its kind (real or integer), one
+	 * template per distribution class. Used by editors that offer the same choice for an
+	 * input without a parameter, e.g. the distribution of an MRCA prior (#346).
+	 * @param owner the object owning the input a distribution is chosen for
+	 */
+	static List<BeautiSubTemplate> templatesFor(BeautiDoc doc, BEASTInterface owner, Class<?> domain) {
+		if (scalarTemplates == null) {
+			collectTemplates(doc, owner, owner, doc.getContextFor(owner, owner));
+		}
+		List<BeautiSubTemplate> offered = new ArrayList<>();
+		List<Class<?>> offeredDomains = new ArrayList<>();
+		for (int i = 0; i < scalarTemplates.size(); i++) {
+			Class<?> templateDomain = templateDomains.get(i);
+			if (offeredFor(domain, templateDomain, templateInstances.get(i))) {
+				offered.add(scalarTemplates.get(i));
+				offeredDomains.add(templateDomain);
+			}
+		}
+		return PriorEditorUtil.closestDomainPerClass(domain, offered, offeredDomains);
+	}
+
+	/**
+	 * Whether a template is offered for a distribution on values of the given domain that is
+	 * not inside a Bounded or Offset: its domain fits, or it is a Bounded or Offset for values
+	 * of the same kind (real or integer), which can be set to fit. Shared by the combo box of
+	 * this editor and {@link #templatesFor}, so all of them offer the same choices.
+	 */
+	private static boolean offeredFor(Class<?> domain, Class<?> templateDomain, ScalarDistribution<?, ?> templateInstance) {
+		if (isCompatible(domain, templateDomain)) {
+			return true;
+		}
+		Class<?> kind = Real.class.isAssignableFrom(domain) ? Real.class : Int.class;
+		return templateInstance instanceof WrapsDistribution && templateDomain != null
+				&& kind.isAssignableFrom(templateDomain);
+	}
+
+	private static Class<?> getDomain(ScalarDistribution<?, ?> value) {
 		if (value == null) {
 			return null;
 		}
@@ -356,7 +407,84 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
 				}
     		}
     	}
+    	if (param == null) {
+    		// no parameter, e.g. the count of a CountPrior, the distribution of a Bounded or
+    		// Offset count, or a distribution not chosen yet: the domain the input declares
+    		Class<?> declared = declaredDomain(inputOwner, m_input);
+    		if (declared != null) {
+    			return declared;
+    		}
+    	}
     	return Real.class;
+	}
+
+	/**
+	 * The domain of the values a distribution valued input is for, as its field declares it:
+	 * NonNegativeInt for Input&lt;ScalarDistribution&lt;? extends IntScalar&lt;? extends
+	 * NonNegativeInt&gt;, Integer&gt;&gt;, Int for IntScalar&lt;?&gt;, Real for RealScalar&lt;?&gt;.
+	 * @return null if the owner has no such field for the input, or it does not tell
+	 */
+	static Class<?> declaredDomain(BEASTInterface owner, Input<?> input) {
+		if (owner == null || input == null) {
+			return null;
+		}
+		for (Class<?> c = owner.getClass(); c != null; c = c.getSuperclass()) {
+			for (Field field : c.getDeclaredFields()) {
+				if (Modifier.isStatic(field.getModifiers()) || !Input.class.isAssignableFrom(field.getType())) {
+					continue;
+				}
+				try {
+					if ((!field.canAccess(owner) && !field.trySetAccessible()) || field.get(owner) != input) {
+						continue;
+					}
+				} catch (ReflectiveOperationException | RuntimeException e) {
+					continue;
+				}
+				// Input<ScalarDistribution<S, T>>: the domain of S
+				if (field.getGenericType() instanceof ParameterizedType in
+						&& in.getActualTypeArguments()[0] instanceof ParameterizedType distr
+						&& distr.getRawType() instanceof Class<?> distrClass
+						&& ScalarDistribution.class.isAssignableFrom(distrClass)) {
+					return domainOf(distr.getActualTypeArguments()[0]);
+				}
+				return null;
+			}
+		}
+		return null;
+	}
+
+	/** @return the domain of a scalar type, e.g. NonNegativeInt for IntScalar&lt;NonNegativeInt&gt;, or null */
+	private static Class<?> domainOf(Type scalar) {
+		scalar = upperBound(scalar);
+		if (scalar instanceof Class<?> domain && Domain.class.isAssignableFrom(domain)) {
+			// e.g. ScalarDistribution<? extends Real, Double>
+			return domain;
+		}
+		if (!(scalar instanceof ParameterizedType p) || !(p.getRawType() instanceof Class<?> raw)) {
+			return null;
+		}
+		if (upperBound(p.getActualTypeArguments()[0]) instanceof Class<?> domain
+				&& Domain.class.isAssignableFrom(domain)) {
+			return domain;
+		}
+		// no domain named, e.g. IntScalar<?>: any value of its kind
+		if (IntScalar.class.isAssignableFrom(raw)) {
+			return Int.class;
+		}
+		if (RealScalar.class.isAssignableFrom(raw)) {
+			return Real.class;
+		}
+		return null;
+	}
+
+	private static Type upperBound(Type type) {
+		if (type instanceof WildcardType w) {
+			return w.getUpperBounds()[0];
+		}
+		if (type instanceof TypeVariable<?> v) {
+			return v.getBounds()[0];
+		}
+		return type;
 	}
 
 	String paramToString(RealScalar<?> p) {
@@ -935,7 +1063,7 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
         		add = !isBounded && !isOffset && templateDomain != null
         				&& (isReal ? Real.class : Int.class).isAssignableFrom(templateDomain);
         	} else {
-        		add = isCompatible(domain, templateDomain) || ((isBounded || isOffset) && rightKind);
+        		add = offeredFor(domain, templateDomain, templateInstance);
         	}
         	if (!add) {
         		continue;
@@ -1097,7 +1225,7 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
 				&& distribution.getInputs().containsKey("upper");
 	}
 
-	private boolean isCompatible(Class<?> paramDomain, Class<?> templateDomain) {
+	private static boolean isCompatible(Class<?> paramDomain, Class<?> templateDomain) {
     	if (templateDomain == null) {
     		// the "no prior" template should now be rejected
     		return false;
