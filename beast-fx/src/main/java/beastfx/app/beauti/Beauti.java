@@ -3,6 +3,8 @@ package beastfx.app.beauti;
 
 
 import java.net.URL;
+import java.util.List;
+import java.util.Map;
 
 import beast.base.core.ProgramStatus;
 import beast.pkgmgmt.BEASTClassLoader;
@@ -15,6 +17,7 @@ import javafx.application.Application;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.concurrent.*;
 import javafx.geometry.*;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.effect.DropShadow;
@@ -130,8 +133,8 @@ public class Beauti extends Application {
      * otherwise this is only on the console, and the package is silently missing from BEAUti.
      */
     private void reportPackagesNotLoaded(Stage primaryStage) {
-        java.util.Map<String, String> excluded = PackageManager.getExcludedPackages();
-        java.util.List<String> dropped = PackageManager.getDroppedModules();
+        Map<String, String> excluded = PackageManager.getExcludedPackages();
+        List<String> dropped = PackageManager.getDroppedModules();
         if ((excluded.isEmpty() && dropped.isEmpty()) || isBatchRun()) {
             return;
         }
@@ -140,7 +143,7 @@ public class Beauti extends Application {
         dropped.forEach(line -> message.append(line).append('\n'));
         message.append("\nBEAUti works without them. Updating or reinstalling these packages "
                 + "(File > Manage Packages) may fix this; otherwise please report it to the package's author.");
-        javafx.scene.Parent parent =primaryStage.getScene() == null ? null : primaryStage.getScene().getRoot();
+        Parent parent = primaryStage.getScene() == null ? null : primaryStage.getScene().getRoot();
         beastfx.app.util.Alert.showMessageDialog(parent, message.toString(),
                 "Some installed packages could not be loaded", beastfx.app.util.Alert.WARNING_MESSAGE);
     }
@@ -216,7 +219,7 @@ public class Beauti extends Application {
 
     /** @return true when the arguments ask for the XML to be written without showing BEAUti */
     private boolean isBatchRun() {
-        java.util.List<String> args = getParameters().getRaw();
+        List<String> args = getParameters().getRaw();
         int i = args.indexOf("-exitaction");
         return i >= 0 && i + 1 < args.size() && args.get(i + 1).equals("writexml");
     }

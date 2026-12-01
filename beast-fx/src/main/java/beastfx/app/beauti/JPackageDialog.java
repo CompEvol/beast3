@@ -531,7 +531,7 @@ public class JPackageDialog extends DialogPane {
                 Alert.showMessageDialog(dataTable, "By default, packages are installed in \n\n" + getPackageUserDir() +
                         "\n\nand are available only to you.\n" +
                         "\nPackages can also be moved manually to \n\n" + getPackageSystemDir() +
-                        "\n\nwhich makes them available to all users"
+                        "\n\nwhich makes them available to all users "
                         + "on your system.", "Repository directory", null);
             });
         box.getChildren().add(button);
