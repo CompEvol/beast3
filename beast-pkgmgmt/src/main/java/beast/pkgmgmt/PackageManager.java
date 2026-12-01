@@ -717,6 +717,34 @@ public class PackageManager {
 	}
 
 	/**
+	 * {@link #getBeastDirectories()} without the package folders whose copy was not loaded:
+	 * excluded packages (e.g. a ZIP package missing a library it requires), other versions of
+	 * loaded packages, and every package when only BEAST itself could be loaded. The same as
+	 * getBeastDirectories() before packages are loaded.
+	 */
+	public static List<String> getLoadedPackageDirectories() {
+		List<String> dirs = getBeastDirectories();
+		if (loadPlan != null) {
+			dirs.removeIf(dir -> {
+				File versionFile = new File(dir, "version.xml");
+				if (!versionFile.isFile()) {
+					// a folder packages are installed in, e.g. ~/.beast/2.8, not a package
+					return false;
+				}
+				try {
+					Element pkg = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+							.parse(versionFile).getDocumentElement();
+					return !loadPlan.isLoaded(pkg.getAttribute("name"), Version.of(pkg.getAttribute("version")));
+				} catch (Exception e) {
+					// an unreadable version.xml: the planner did not load this folder either
+					return true;
+				}
+			});
+		}
+		return dirs;
+	}
+
+	/**
 	 * Decide what to load (the {@link Planner}), load it as module layers (the {@link Loader})
 	 * and register them with {@link BEASTClassLoader}. Reports what was loaded and what was not,
 	 * with the reason; {@code packagemanager -plan} gives the full plan with its warnings.
