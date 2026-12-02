@@ -5,8 +5,8 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.util.Optional;
 
+import beast.base.core.BEASTVersion2;
 import beast.base.core.Log;
-import beast.pkgmgmt.BEASTVersion;
 import beastfx.app.beauti.ThemeProvider;
 import beastfx.app.treeannotator.services.UserTargetTreeTopologyService;
 import beastfx.app.util.Console;
@@ -33,19 +33,6 @@ public class TAGui extends Console {
 
       java.net.URL url = TreeAnnotator.class.getClassLoader().getResource("../tools/images/utility.png");
 
-      final String versionString = TreeAnnotator.version.getVersionString();
-      String nameString = "TreeAnnotator " + versionString;
-      String aboutString = "<html><center><p>" + versionString + ", " + TreeAnnotator.version.getDateString() + "</p>" +
-              "<p>by<br>" +
-              "Andrew Rambaut and Alexei J. Drummond</p>" +
-              "<p>Institute of Evolutionary Biology, University of Edinburgh<br>" +
-              "<a href=\"mailto:a.rambaut@ed.ac.uk\">a.rambaut@ed.ac.uk</a></p>" +
-              "<p>Department of Computer Science, University of Auckland<br>" +
-              "<a href=\"mailto:alexei@cs.auckland.ac.nz\">alexei@cs.auckland.ac.nz</a></p>" +
-              "<p>Part of the BEAST package:<br>" +
-              "<a href=\"http://beast.bio.ed.ac.uk/\">http://beast.bio.ed.ac.uk/</a></p>" +
-              "</center></html>";
-
       Log.info = System.out;
       Log.err = System.err;
 
@@ -58,7 +45,7 @@ public class TAGui extends Console {
       
         	try {
 				Dialog<String> dialog = new Dialog<>();
-			    dialog.setTitle("TreeAnnotator " + BEASTVersion.INSTANCE.getVersion());
+			    dialog.setTitle("TreeAnnotator " + BEASTVersion2.INSTANCE.getVersionString());
 			    FXMLLoader fl = new FXMLLoader();
 			    fl.setClassLoader(TreeAnnotator.class.getClassLoader());
 			    fl.setLocation(TreeAnnotator0.class.getResource("TreeAnnotator.fxml"));

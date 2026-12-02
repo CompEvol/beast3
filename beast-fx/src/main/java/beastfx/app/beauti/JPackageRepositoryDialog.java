@@ -66,7 +66,7 @@ public class JPackageRepositoryDialog extends DialogPane {
     
 	public JPackageRepositoryDialog(final Pane frame) {
 		Dialog<Void> dlg = new Dialog<>();
-        dlg.setTitle("BEAST 2 Package Repository Manager");
+        dlg.setTitle("BEAST Package Repository Manager");
         // Get current list of URLs:
         List<URL> urls;
         try {

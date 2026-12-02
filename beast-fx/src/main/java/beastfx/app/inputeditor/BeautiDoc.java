@@ -1232,9 +1232,16 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
     }
 
     /**
-     * Thrown when a file was written by BEAST 2.7 or earlier. BEAUti 2.8 builds analyses from
-     * BEAST 3 (spec) classes and can't open BEAST 2 analyses, so it refuses them with a message
-     * the user can act on rather than the parser's type errors.
+     * First major.minor this BEAUti can open. Shared by {@link #isBeforeVersion2_8(String)}
+     * and the rejection message so they cannot drift apart.
+     */
+    public static final int MIN_OPEN_MAJOR = 2;
+    public static final int MIN_OPEN_MINOR = 8;
+
+    /**
+     * Thrown when a file was written before {@link #MIN_OPEN_MAJOR}.{@link #MIN_OPEN_MINOR}.
+     * BEAUti builds analyses from BEAST 3 (spec) classes and can't open older analyses, so it
+     * refuses them with a message the user can act on rather than the parser's type errors.
      */
     public static class Beast2XMLException extends IllegalArgumentException {
         private static final long serialVersionUID = 1L;
@@ -1246,8 +1253,8 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
 
     /**
      * @param version the version attribute of a beast element, e.g. "2.7"
-     * @return true if it names a version before 2.8. Returns false if it is missing or
-     *         can't be read, so such files are loaded as before.
+     * @return true if it names a version before {@link #MIN_OPEN_MAJOR}.{@link #MIN_OPEN_MINOR}.
+     *         Returns false if it is missing or can't be read, so such files are loaded as before.
      */
     public static boolean isBeforeVersion2_8(String version) {
         if (version == null) {
@@ -1257,7 +1264,7 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
         try {
             int major = Integer.parseInt(parts[0]);
             int minor = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
-            return major < 2 || (major == 2 && minor < 8);
+            return major < MIN_OPEN_MAJOR || (major == MIN_OPEN_MAJOR && minor < MIN_OPEN_MINOR);
         } catch (NumberFormatException e) {
             return false;
         }
@@ -1274,11 +1281,14 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
         Node topNode = nodes.item(0);
         String version = XMLParser.getAttribute(topNode, "version");
         if (isBeforeVersion2_8(version)) {
+            String running = BEASTVersion2.INSTANCE.getMajorMinorVersion();
+            String cutoff = MIN_OPEN_MAJOR + "." + MIN_OPEN_MINOR;
+            String previous = MIN_OPEN_MAJOR + "." + (MIN_OPEN_MINOR - 1);
             throw new Beast2XMLException("This file was made with BEAST " + version
-                    + ". BEAUti 2.8 can only open analyses made with BEAST 2.8 or later.\n\n"
-                    + "To use this analysis, either run the file with BEAST 2.8, which can run "
-                    + "most XML files made by BEAUti 2.7, or open it in BEAUti 2.7. "
-                    + "To edit it in BEAUti 2.8, build the analysis again there.");
+                    + ". BEAUti " + running + " can only open analyses made with BEAST " + cutoff + " or later.\n\n"
+                    + "To use this analysis, either run the file with BEAST " + cutoff + ", which can run "
+                    + "most XML files made by BEAUti " + previous + ", or open it in BEAUti " + previous + ". "
+                    + "To edit it in BEAUti " + running + ", build the analysis again there.");
         }
         String beautiTemplate = XMLParser.getAttribute(topNode, "beautitemplate");
         if (beautiTemplate == null) {

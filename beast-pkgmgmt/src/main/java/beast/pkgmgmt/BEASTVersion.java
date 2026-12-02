@@ -49,6 +49,19 @@ public class BEASTVersion extends Version {
         return "v" + VERSION + (isPrerelease() ? " " + PRERELEASE : "");
     }
 
+    /**
+     * Major.minor of {@link #getVersion()}, e.g. {@code "2.8"} from {@code "2.8.0"}.
+     */
+    public String getMajorMinorVersion() {
+        String version = getVersion();
+        int first = version.indexOf('.');
+        if (first < 0) {
+            return version;
+        }
+        int second = version.indexOf('.', first + 1);
+        return second < 0 ? version : version.substring(0, second);
+    }
+
     @Override
 	public String getDateString() {
         return DATE_STRING;

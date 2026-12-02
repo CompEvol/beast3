@@ -11,6 +11,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Properties;
 
+import beast.base.core.BEASTVersion2;
 import beast.base.core.Description;
 import beast.base.core.Input;
 import beast.base.core.Log;
@@ -134,7 +135,8 @@ public class DOI2Citation extends beast.base.inference.Runnable {
 		con.setRequestMethod("GET");
 		//con.setRequestProperty("Accept", "text/bibliography; style=bibtex");
 		con.setRequestProperty("Accept", "text/x-bibliography; style=" + styleInput.get());
-		con.setRequestProperty("User-Agent", "BEAST/2.8 (https://beast2.org/; mailto:r.bouckaert@auckland.ac.nz)");
+		con.setRequestProperty("User-Agent", "BEAST/" + BEASTVersion2.INSTANCE.getMajorMinorVersion()
+				+ " (https://beast2.org/; mailto:r.bouckaert@auckland.ac.nz)");
 		con.setDoOutput(true);
 		
 		BufferedReader in = new BufferedReader(new InputStreamReader(con.getInputStream()));

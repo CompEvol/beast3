@@ -575,7 +575,7 @@ public class JPackageDialog extends DialogPane {
 		Window    window = dlg.getDialogPane().getScene().getWindow();
 		window.setOnCloseRequest(event -> window.hide());
 		
-		dlg.setTitle("BEAST 2 Package Manager");
+		dlg.setTitle("BEAST Package Manager");
 		dlg.setResizable(true);
 		
 		Window stage = null;

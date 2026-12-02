@@ -120,8 +120,14 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
     }
 
     void setTitle() {
-        ((Stage)getScene().getWindow()).setTitle("BEAUti 3: " + this.doc.getTemplateName() + " "
-                + doc.getFileName());
+        Stage stage = frame;
+        if (stage == null && getScene() != null) {
+            stage = (Stage) getScene().getWindow();
+        }
+        if (stage != null) {
+            stage.setTitle("BEAUti " + BEASTVersion2.INSTANCE.getVersionString() + ": "
+                    + this.doc.getTemplateName() + " " + doc.getFileName());
+        }
     }
 
     void toggleVisible(int panelNr) {
@@ -328,7 +334,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
             setTitle();
         } catch (BeautiDoc.Beast2XMLException e) {
             // a BEAST 2 file: say so plainly, without the generic error prefix
-            Alert.showMessageDialog(null, e.getMessage(), "Can't open a BEAST 2 analysis",
+            Alert.showMessageDialog(null, e.getMessage(), "Can't open a BEAST analysis",
                     Alert.WARNING_MESSAGE);
         } catch (Exception e) {
             e.printStackTrace();
@@ -1182,7 +1188,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
                 + "-template [template file] : BEAUti template to be used. Default " + BeautiConfig.TEMPLATE_DIR + "/Standard.xml\n"
         		+ "-nex [nexus data file] : nexus file to be read using template, multiple -nex arguments are allowed\n"
                 + "-xmldat [beast xml file] : as -nex but with BEAST 1 or 2 xml file instead of nexus file\n"
-                + "-xml [beast file] : BEAST 2 XML file to be loaded\n"
+                + "-xml [beast file] : BEAST XML file to be loaded\n"
                 + "-exitaction [writexml|usetemplate|usexml] : what to do after processing arguments\n"
                 + "-out [output file name] : file to be written\n"
                 + "-capture : captures stdout and stderr and make them available under Help/Messages menu\n"
@@ -1351,11 +1357,6 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
             beauti.setVisible(true);
             beauti.refreshPanel();
             Stage frame = primaryStage;
-            primaryStage.setTitle("BEAUti");
-            beauti.frame = primaryStage;
-
-            frame.setTitle("BEAUti 3: " + doc.getTemplateName()
-                    + " " + doc.getFileName());
             beauti.frame = frame;
         	URL url = ClassLoader.getSystemClassLoader().getResource("beast/pkgmgmt/icons/beauti.png");
     		ImageView icon = new ImageView(url.toExternalForm());
@@ -1383,6 +1384,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
             beauti.installDragAndDropHandler(scene);
 
             frame.setScene(scene);
+            beauti.setTitle();
             frame.setX(BEAUtiIntances * 10);
             frame.setY(10 + BEAUtiIntances * 10);
 

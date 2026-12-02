@@ -53,7 +53,7 @@ public class AppLauncher {
     public JDialog launchGUI() {
 
         mainDialog = new JDialog();
-        mainDialog.setTitle("BEAST 2 Package Application Launcher");
+        mainDialog.setTitle("BEAST Package Application Launcher");
 
         Box top = Box.createHorizontalBox();
         JLabel label = new JLabel("Filter: ");
@@ -415,7 +415,7 @@ public class AppLauncher {
     }
 
     private void printUsage(PrintStream ps) {
-        ps.println("\nAppLauncher: Run installed BEAST 2 package apps.\n" +
+        ps.println("\nAppLauncher: Run installed BEAST package apps.\n" +
                 "\n" +
                 "Usage:\n" +
                 "\tapplauncher\n" +

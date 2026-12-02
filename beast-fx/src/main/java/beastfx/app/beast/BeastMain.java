@@ -35,7 +35,7 @@ public class BeastMain extends Console {
 	protected void createDialog() {
 
         Dialog<String> dialog = new Dialog<>();
-	    dialog.setTitle("BEAST " + BEASTVersion2.INSTANCE.getVersion());
+	    dialog.setTitle("BEAST " + BEASTVersion2.INSTANCE.getVersionString());
 	    FXMLLoader fl = new FXMLLoader();
 	    fl.setClassLoader(getClass().getClassLoader());
 	    fl.setLocation(BeastMain.class.getResource("BeastMain.fxml"));
@@ -303,10 +303,6 @@ public class BeastMain extends Console {
                 maxErrorCount = 0;
             }
         }
-
-        
-        
-        final String nameString = "BEAST " + version.getVersionString();
 
         if (window || options) {
         	launch(BeastMain.class, args);
