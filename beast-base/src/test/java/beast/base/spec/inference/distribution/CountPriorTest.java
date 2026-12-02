@@ -289,4 +289,48 @@ class CountPriorTest {
                     count.getClass().getSimpleName());
         }
     }
+
+    /** a Poisson count whose getLowerBoundOfParameter() throws the given exception */
+    private static Poisson poissonWithLowerBoundError(RuntimeException error) {
+        return new Poisson(null, new RealScalarParam<>(LAMBDA, NonNegativeReal.INSTANCE)) {
+            @Override
+            public Integer getLowerBoundOfParameter() {
+                throw error;
+            }
+        };
+    }
+
+    /** a count that gives no lower bound is accepted, and its prior is as for a plain Poisson (#360) */
+    @Test
+    void countWithoutLowerBoundIsAccepted() {
+        BoolVectorParam indicators = new BoolVectorParam(bits(0b0101, 4));
+        CountPrior prior = new CountPrior();
+        assertDoesNotThrow(() -> prior.initByName("param", indicators, "count",
+                poissonWithLowerBoundError(new UnsupportedOperationException("no bounds"))));
+        assertEquals(expected(2, 4), prior.calculateLogP(), 1e-12);
+    }
+
+    /** any other error while reading the lower bound is reported, not taken as "no bound known" (#360) */
+    @Test
+    void lowerBoundErrorIsReported() {
+        CountPrior prior = new CountPrior();
+        Throwable e = assertThrows(RuntimeException.class, () -> prior.initByName("param",
+                new BoolVectorParam(new boolean[4]), "count", poissonWithLowerBoundError(new IllegalStateException("broken bound"))));
+        assertTrue(e.getMessage().contains("broken bound"), "the error from getLowerBoundOfParameter() was not reported: " + e);
+    }
+
+    /**
+     * Without an Apache Commons Statistics distribution, ScalarDistribution gives no lower bound and
+     * says so with UnsupportedOperationException, the exception CountPrior takes as "no bound known" (#360).
+     */
+    @Test
+    void noApacheDistributionMeansNoLowerBound() {
+        Poisson count = new Poisson() {
+            @Override
+            protected org.apache.commons.statistics.distribution.PoissonDistribution getApacheDistribution() {
+                return null;
+            }
+        };
+        assertThrows(UnsupportedOperationException.class, count::getLowerBoundOfParameter);
+    }
 }

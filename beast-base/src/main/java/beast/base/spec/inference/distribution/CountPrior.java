@@ -78,8 +78,8 @@ public class CountPrior extends TensorDistribution<BoolVector, Boolean> implemen
         Number lower;
         try {
             lower = (Number) count.getLowerBoundOfParameter();
-        } catch (RuntimeException e) {
-            // no bounds known for this distribution
+        } catch (UnsupportedOperationException e) {
+            // no bounds known for this distribution; any other error is reported (#360)
             lower = null;
         }
         if (lower != null && lower.intValue() < 0) {
