@@ -133,10 +133,18 @@ LAUNCHERS_DIR=$(mktemp -d)
 # Common JVM flags shared by every launcher. Each call to _launcher() writes
 # the per-launcher lines first (main-class, optional arguments) then appends
 # the shared java-options so they don't need to be repeated six times.
+# jpackage gives an extra launcher the main launcher's --arguments (-window, meant for
+# beast.exe only) unless it sets its own, and each tool opens its window only when it
+# gets no arguments: so a launcher without arguments= gets an empty one (#354).
 _launcher() {
     local file=$1; shift
+    local has_arguments=false line
+    for line in "$@"; do
+        case "$line" in arguments=*) has_arguments=true ;; esac
+    done
     {
         printf '%s\n' "$@"
+        $has_arguments || printf 'arguments=\n'
         printf 'java-options=-Xss256m -Xmx8g -Duser.language=en -Dfile.encoding=UTF-8\n'
     } > "$file"
 }
@@ -158,7 +166,8 @@ _launcher "$LAUNCHERS_DIR/applauncher.properties" \
 
 # DensiTree (#340): a standalone JAR, not a BEAST module, so not _launcher(): its own
 # main JAR and heap, as DensiTree.app on Mac and bat/densitree.bat. The empty
-# arguments= stops jpackage giving it the main launcher's -window. Step 5 patches
+# arguments= stops jpackage giving it the main launcher's -window, as _launcher()
+# does for the others (#354). Step 5 patches
 # densitree.cfg to classpath mode with DensiTree.jar alone.
 DENSITREE_LAUNCHER=()
 if $DENSITREE_FOUND; then
@@ -382,6 +391,20 @@ CFG_COUNT=$(find "$BUNDLE/app" -name "*.cfg" | wc -l | tr -d ' ')
 grep -q 'app.mainmodule' "$BUNDLE/app/beast.cfg" \
     && _ok "app/beast.cfg patched to module-path mode" \
     || _fail "app/beast.cfg not patched — still classpath mode"
+
+# only beast.exe starts with -window: an extra launcher that inherits it does not open
+# its window (#354)
+grep -q '^arguments=-window' "$BUNDLE/app/beast.cfg" \
+    && _ok "app/beast.cfg starts BEAST with -window" \
+    || _fail "app/beast.cfg lacks arguments=-window"
+CFG_WINDOW=""
+for cfg in "$BUNDLE/app/"*.cfg; do
+    [ "$(basename "$cfg")" = "beast.cfg" ] && continue
+    grep -q '^arguments=-window' "$cfg" && CFG_WINDOW="$CFG_WINDOW $(basename "$cfg")"
+done
+[ -z "$CFG_WINDOW" ] \
+    && _ok "no other .cfg file has beast.exe's -window" \
+    || _fail ".cfg files with beast.exe's -window:$CFG_WINDOW"
 
 [ -z "$(find "$BUNDLE/app" -maxdepth 1 -name 'beast-base-*.jar' -o -name 'beast-fx-*.jar' 2>/dev/null)" ] \
     && _ok "beast-base/beast-fx removed from app/ (plugin layer only)" \
