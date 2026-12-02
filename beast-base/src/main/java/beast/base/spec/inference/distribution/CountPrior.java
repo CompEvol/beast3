@@ -72,6 +72,23 @@ public class CountPrior extends TensorDistribution<BoolVector, Boolean> implemen
                     + "whole numbers, e.g. Poisson, but " + count.getClass().getSimpleName()
                     + (count.getID() != null ? " (" + count.getID() + ")" : "") + " is continuous");
         }
+        // the normaliser P(S <= K) is over 0..K, so the count must not put probability on
+        // negative numbers, as the declared NonNegativeInt says; XML is not type checked.
+        // Only the starting values are checked: an estimated bound or offset can still move.
+        Number lower;
+        try {
+            lower = (Number) count.getLowerBoundOfParameter();
+        } catch (RuntimeException e) {
+            // no bounds known for this distribution
+            lower = null;
+        }
+        if (lower != null && lower.intValue() < 0) {
+            throw new IllegalArgumentException("The count of " + getID() + " must be a distribution on "
+                    + "0, 1, 2, ..., but " + count.getClass().getSimpleName()
+                    + (count.getID() != null ? " (" + count.getID() + ")" : "") + " allows counts down to "
+                    + (lower.intValue() == Integer.MIN_VALUE ? "minus infinity" : lower)
+                    + ". Raise its lower bound or offset to 0 or more.");
+        }
         countIsFixed = hasConstantInputs(countInput.get());
         normaliserK = -1;
         super.initAndValidate();

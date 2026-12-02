@@ -239,14 +239,39 @@ class CountPriorTest {
         OffsetReal<?> offset = new OffsetReal<>();
         offset.initByName("distribution", new LogNormal(null, new RealScalarParam<>(0.0, Real.INSTANCE),
                 new RealScalarParam<>(1.0, PositiveReal.INSTANCE)), "offset", new RealScalarParam<>(0.0, Real.INSTANCE));
+        // Bounded Real, the case in #347's stack trace
+        TruncatedReal bounded = new TruncatedReal();
+        bounded.initByName("distribution", new Normal(null, new RealScalarParam<>(0.0, Real.INSTANCE),
+                new RealScalarParam<>(1.0, PositiveReal.INSTANCE)), "lower", new RealScalarParam<>(0.0, Real.INSTANCE),
+                "upper", new RealScalarParam<>(5.0, Real.INSTANCE));
         ScalarDistribution<?, ?>[] continuous = {
                 new Normal(null, new RealScalarParam<>(0.0, Real.INSTANCE), new RealScalarParam<>(1.0, PositiveReal.INSTANCE)),
-                offset};
+                offset, bounded};
         for (ScalarDistribution<?, ?> count : continuous) {
             CountPrior prior = new CountPrior();
             prior.setID("RRateChangesPrior");
             Throwable e = assertThrows(RuntimeException.class, () -> prior.initByName("param", new BoolVectorParam(new boolean[4]), "count", count));
             assertTrue(e.getMessage().contains("must be a distribution on whole numbers"), count.getClass().getSimpleName() + ": " + e);
+        }
+    }
+
+    /**
+     * A count that allows negative numbers is rejected: the normaliser P(S <= K) would include
+     * them, so the prior would not be normalised over 0..K, and countInput is declared NonNegativeInt.
+     */
+    @Test
+    void countBelowZeroIsRejected() {
+        IntUniform uniform = new IntUniform();
+        uniform.initByName("lower", new IntScalarParam<>(-2, Int.INSTANCE), "upper", new IntScalarParam<>(3, Int.INSTANCE));
+        OffsetInt<?> offset = new OffsetInt<>();
+        offset.initByName("distribution", poisson(), "offset", new IntScalarParam<>(-1, Int.INSTANCE));
+        for (ScalarDistribution<?, ?> count : new ScalarDistribution<?, ?>[] {uniform, offset}) {
+            CountPrior prior = new CountPrior();
+            prior.setID("RRateChangesPrior");
+            Throwable e = assertThrows(RuntimeException.class,
+                    () -> prior.initByName("param", new BoolVectorParam(new boolean[4]), "count", count));
+            assertTrue(e.getMessage().contains("must be a distribution on 0, 1, 2") && e.getMessage().contains("down to -"),
+                    count.getClass().getSimpleName() + ": " + e);
         }
     }
 

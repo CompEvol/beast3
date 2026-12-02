@@ -25,11 +25,6 @@ import beast.base.core.Log;
 import beast.base.evolution.alignment.Taxon;
 import beast.base.evolution.alignment.TaxonSet;
 import beast.base.evolution.operator.TipDatesRandomWalker;
-import beast.base.spec.domain.PositiveReal;
-import beast.base.spec.domain.Real;
-import beast.base.spec.evolution.tree.MRCAPrior;
-import beast.base.spec.inference.distribution.Gamma;
-import beast.base.spec.inference.parameter.RealScalarParam;
 import beast.base.evolution.tree.TraitSet;
 import beast.base.evolution.tree.Tree;
 import beast.base.inference.CompoundDistribution;
@@ -38,6 +33,11 @@ import beast.base.inference.MCMC;
 import beast.base.inference.Operator;
 import beast.base.inference.State;
 import beast.base.parser.PartitionContext;
+import beast.base.spec.domain.PositiveReal;
+import beast.base.spec.domain.Real;
+import beast.base.spec.evolution.tree.MRCAPrior;
+import beast.base.spec.inference.distribution.Gamma;
+import beast.base.spec.inference.parameter.RealScalarParam;
 
 
 public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandBox {

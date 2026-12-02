@@ -93,7 +93,23 @@ public class BeautiRandomLocalClockTest extends BeautiBase {
 		selectTab(robot, "Clock Model");
 		robot.clickOn("#indexComboBox").clickOn("Random Local Clock");
 		selectTab(robot, "Priors");
-		clickOnNodesWithID(robot, "RRateChangesPrior.c:anolis.editButton");
+		assertCountDistributionsOffered(robot, "RRateChangesPrior.c:anolis");
+	}
+
+	/** the same for the EBSP's prior on the number of population size changes (#347) */
+	@Test
+	void countDistributionsOfferedForEBSPIndicators(FxRobot robot) throws Exception {
+		importAlignment(NEXUS_DIR, new File("anolis.nex"));
+		selectTab(robot, "Priors");
+		robot.clickOn("#TreeDistribution").clickOn("Coalescent Extended Bayesian Skyline");
+		WaitForAsyncUtils.waitForFxEvents();
+		assertInstanceOf(CountPrior.class, doc.pluginmap.get("indicatorsPrior.alltrees"));
+		assertCountDistributionsOffered(robot, "indicatorsPrior.alltrees");
+	}
+
+	/** opens the prior and checks its count drop-down offers the count distributions only */
+	private void assertCountDistributionsOffered(FxRobot robot, String priorID) throws Exception {
+		clickOnNodesWithID(robot, priorID + ".editButton");
 		WaitForAsyncUtils.waitForFxEvents();
 
 		ComboBox<?> count = null;
@@ -101,17 +117,17 @@ public class BeautiRandomLocalClockTest extends BeautiBase {
 				&& Poisson.class.getName().equals(t.classInput.get())).queryAll()) {
 			count = (ComboBox<?>) node;
 		}
-		assertNotNull(count, "no drop-down showing the Poisson count");
+		assertNotNull(count, priorID + ": no drop-down showing the Poisson count");
 		List<String> labels = new ArrayList<>();
 		for (Object item : count.getItems()) {
 			labels.add(item.toString());
 		}
-		assertEquals(new HashSet<>(labels).size(), labels.size(), "listed more than once: " + labels);
+		assertEquals(new HashSet<>(labels).size(), labels.size(), priorID + ": listed more than once: " + labels);
 		for (String label : new String[] {"Poisson", "Geometric", "Negative Binomial", "Binomial", "Bounded Int", "Offset Int"}) {
-			assertTrue(labels.contains(label), label + " not offered for the count: " + labels);
+			assertTrue(labels.contains(label), priorID + ": " + label + " not offered for the count: " + labels);
 		}
 		for (String label : new String[] {"Normal", "Gamma", "Bounded Real", "Offset Real", "Int Uniform"}) {
-			assertFalse(labels.contains(label), label + " offered for the count: " + labels);
+			assertFalse(labels.contains(label), priorID + ": " + label + " offered for the count: " + labels);
 		}
 	}
 }
