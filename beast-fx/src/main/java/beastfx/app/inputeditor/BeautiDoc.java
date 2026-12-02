@@ -1274,11 +1274,14 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
         Node topNode = nodes.item(0);
         String version = XMLParser.getAttribute(topNode, "version");
         if (isBeforeVersion2_8(version)) {
+            // the running version comes from BEASTVersion2 (#357); 2.8 and 2.7 are the fixed
+            // cutoff of isBeforeVersion2_8()
+            String running = BEASTVersion2.INSTANCE.getMajorVersion();
             throw new Beast2XMLException("This file was made with BEAST " + version
-                    + ". BEAUti 2.8 can only open analyses made with BEAST 2.8 or later.\n\n"
-                    + "To use this analysis, either run the file with BEAST 2.8, which can run "
+                    + ". BEAUti " + running + " can only open analyses made with BEAST 2.8 or later.\n\n"
+                    + "To use this analysis, either run the file with BEAST " + running + ", which can run "
                     + "most XML files made by BEAUti 2.7, or open it in BEAUti 2.7. "
-                    + "To edit it in BEAUti 2.8, build the analysis again there.");
+                    + "To edit it in BEAUti " + running + ", build the analysis again there.");
         }
         String beautiTemplate = XMLParser.getAttribute(topNode, "beautitemplate");
         if (beautiTemplate == null) {

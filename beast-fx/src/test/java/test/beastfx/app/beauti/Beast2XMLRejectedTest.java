@@ -9,6 +9,7 @@ import java.nio.file.Files;
 
 import org.junit.jupiter.api.Test;
 
+import beast.base.core.BEASTVersion2;
 import beastfx.app.inputeditor.BeautiDoc;
 
 /**
@@ -45,6 +46,8 @@ public class Beast2XMLRejectedTest {
         BeautiDoc doc = new BeautiDoc();
         BeautiDoc.Beast2XMLException e = assertThrows(BeautiDoc.Beast2XMLException.class, () -> doc.loadXML(file));
         assertTrue(e.getMessage().contains("made with BEAST 2.7"), e.getMessage());
-        assertTrue(e.getMessage().contains("BEAUti 2.8 can only open analyses made with BEAST 2.8 or later"), e.getMessage());
+        // the running version is read from BEASTVersion2 (#357); 2.8 is the fixed cutoff
+        assertTrue(e.getMessage().contains("BEAUti " + BEASTVersion2.INSTANCE.getMajorVersion()
+                + " can only open analyses made with BEAST 2.8 or later"), e.getMessage());
     }
 }

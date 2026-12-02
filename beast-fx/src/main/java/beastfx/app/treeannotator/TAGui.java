@@ -6,7 +6,7 @@ import java.io.PrintStream;
 import java.util.Optional;
 
 import beast.base.core.Log;
-import beast.pkgmgmt.BEASTVersion;
+import beast.base.core.BEASTVersion2;
 import beastfx.app.beauti.ThemeProvider;
 import beastfx.app.treeannotator.services.UserTargetTreeTopologyService;
 import beastfx.app.util.Console;
@@ -58,7 +58,7 @@ public class TAGui extends Console {
       
         	try {
 				Dialog<String> dialog = new Dialog<>();
-			    dialog.setTitle("TreeAnnotator " + BEASTVersion.INSTANCE.getVersion());
+			    dialog.setTitle("TreeAnnotator " + BEASTVersion2.INSTANCE.getVersion());
 			    FXMLLoader fl = new FXMLLoader();
 			    fl.setClassLoader(TreeAnnotator.class.getClassLoader());
 			    fl.setLocation(TreeAnnotator0.class.getResource("TreeAnnotator.fxml"));

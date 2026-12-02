@@ -26,6 +26,7 @@ import org.w3c.dom.NodeList;
 
 import beastfx.app.util.Utils;
 import beast.pkgmgmt.BEASTClassLoader;
+import beast.pkgmgmt.BEASTVersion;
 import beast.pkgmgmt.PackageManager;
 import beast.pkgmgmt.launcher.BeastLauncher;
 
@@ -53,7 +54,7 @@ public class AppLauncher {
     public JDialog launchGUI() {
 
         mainDialog = new JDialog();
-        mainDialog.setTitle("BEAST 2 Package Application Launcher");
+        mainDialog.setTitle("BEAST " + BEASTVersion.INSTANCE.getMajorVersion() + " Package Application Launcher");
 
         Box top = Box.createHorizontalBox();
         JLabel label = new JLabel("Filter: ");
@@ -415,7 +416,7 @@ public class AppLauncher {
     }
 
     private void printUsage(PrintStream ps) {
-        ps.println("\nAppLauncher: Run installed BEAST 2 package apps.\n" +
+        ps.println("\nAppLauncher: Run installed BEAST " + BEASTVersion.INSTANCE.getMajorVersion() + " package apps.\n" +
                 "\n" +
                 "Usage:\n" +
                 "\tapplauncher\n" +

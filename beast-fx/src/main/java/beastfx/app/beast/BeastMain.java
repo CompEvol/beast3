@@ -8,7 +8,6 @@ import beast.base.core.Log;
 import beast.base.parser.XMLParserException;
 import beast.base.util.Randomizer;
 import beast.pkgmgmt.Arguments;
-import beast.pkgmgmt.BEASTVersion;
 import beast.pkgmgmt.PackageManager;
 import beast.pkgmgmt.Version;
 import beastfx.app.beauti.ThemeProvider;
@@ -96,7 +95,7 @@ public class BeastMain extends Console {
     }
 
 	private static void printVersion() {
-    	Log.info("BEAST " + (new BEASTVersion()).getVersionString());
+    	Log.info("BEAST " + BEASTVersion2.INSTANCE.getVersionString());
         Log.info("---");
         // what is installed, and which copy of each package is used: the same answer as
         // packagemanager -plan (#317)

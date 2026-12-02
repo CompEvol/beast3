@@ -45,6 +45,7 @@ import beast.base.util.CollectionUtils;
 import beast.base.util.DiscreteStatistics;
 import beast.base.util.HeapSort;
 import beast.pkgmgmt.BEASTClassLoader;
+import beast.base.core.BEASTVersion2;
 import beast.pkgmgmt.BEASTVersion;
 import beast.pkgmgmt.PackageManager;
 
@@ -68,7 +69,7 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
     final public Input<Boolean> noSAInput = new Input<> ("noSA", "interpret the tree set as begin from a not being from a sampled ancestor analysis, even if there are zero branch lengths in the tree set");
     final public Input<List<String>> versionFileInput = new Input<> ("version_file", "Provide a version file containing a list of services to explicitly allow. (Useful for package development.)", new ArrayList<>());
 
-    public final static BEASTVersion version = new BEASTVersion();
+    public final static BEASTVersion version = BEASTVersion2.INSTANCE;
 
     private final static boolean USE_R = false;
 

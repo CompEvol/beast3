@@ -3,6 +3,7 @@ package beastfx.app.inputeditor;
 
 import beast.base.core.BEASTInterface;
 import beast.base.core.BEASTObject;
+import beast.base.core.BEASTVersion2;
 import beast.base.core.Description;
 import beast.base.core.Input;
 import beast.base.core.Input.Validate;
@@ -133,7 +134,7 @@ public class BeautiConfig extends BEASTObject {
     }
 
 	final static String HYPER_PRIOR_XML =
-    		"    <beast version='2.8'\n" +
+    		"    <beast version='" + BEASTVersion2.INSTANCE.getMajorVersion() + "'\n" +
     		"    	       namespace='beastfx.app.beauti:beast.base.core:beast.base.spec.inference.distribution:beast.base.spec.inference.parameter:beast.base.spec.inference.operator'>\n" +
     		"    	<!-- Hyper prior for a positive parameter: LogNormal(0, 8) in log space (median 1, 95% from 1.6e-7 to 6.4e6), the default for rates and sizes. -->\n" +
     		"    	        <subtemplate spec='beastfx.app.inputeditor.BeautiSubTemplate' id='HyperPrior' class='beast.base.spec.inference.distribution.LogNormal' mainid='HyperPrior.$(n)'>\n" +
@@ -157,7 +158,7 @@ public class BeautiConfig extends BEASTObject {
     		"    	</beast>\n";
 
 	final static String REAL_HYPER_PRIOR_XML =
-    		"    <beast version='2.8'\n" +
+    		"    <beast version='" + BEASTVersion2.INSTANCE.getMajorVersion() + "'\n" +
     		"    	       namespace='beastfx.app.beauti:beast.base.core:beast.base.spec.inference.distribution:beast.base.spec.inference.parameter:beast.base.spec.inference.operator'>\n" +
     		"    	<!-- Hyper prior for a parameter that may be negative: Normal(0, 8), with a random-walk operator, since a scale operator cannot cross zero. -->\n" +
     		"    	        <subtemplate spec='beastfx.app.inputeditor.BeautiSubTemplate' id='HyperPrior' class='beast.base.spec.inference.distribution.Normal' mainid='HyperPrior.$(n)'>\n" +
