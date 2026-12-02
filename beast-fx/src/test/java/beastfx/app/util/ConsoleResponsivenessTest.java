@@ -56,9 +56,12 @@ public class ConsoleResponsivenessTest {
         Log.info = logInfo;
         Log.debug = logDebug;
         Log.trace = logTrace;
+        // an exception TestFX kept from this test's JavaFX thread is not re-thrown later; first,
+        // since asyncFx() re-throws a kept exception before it runs anything
+        WaitForAsyncUtils.clearExceptions();
         // hide(), not close(): Console's close request handler calls System.exit
         WaitForAsyncUtils.asyncFx(stage::hide).get();
-        // an exception kept from this test's JavaFX thread is not re-thrown in later tests
+        // and any thrown while the console was hidden
         WaitForAsyncUtils.clearExceptions();
     }
 
