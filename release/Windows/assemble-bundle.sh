@@ -119,7 +119,7 @@ if [ -f "$DENSITREE_JAR" ]; then
     DENSITREE_FOUND=true
     echo "    + DensiTree.jar added to staging"
 else
-    echo "    WARNING: DensiTree.jar not found — densitree.bat will not work"
+    echo "    WARNING: DensiTree.jar not found — no densitree.exe, and densitree.bat will not work"
 fi
 
 JAR_COUNT=$(find "$STAGING" -name "*.jar" | wc -l | tr -d ' ')
@@ -148,13 +148,33 @@ _launcher "$LAUNCHERS_DIR/treeannotator.properties" \
     "main-class=beast.pkgmgmt.launcher.TreeAnnotatorLauncher"
 _launcher "$LAUNCHERS_DIR/logcombiner.properties" \
     "main-class=beast.pkgmgmt.launcher.LogCombinerLauncher"
-_launcher "$LAUNCHERS_DIR/loganalyser.properties" \
-    "main-class=beast.pkgmgmt.launcher.AppLauncherLauncher" \
-    "arguments=beastfx.app.tools.LogAnalyser"
 _launcher "$LAUNCHERS_DIR/applauncher.properties" \
     "main-class=beast.pkgmgmt.launcher.AppLauncherLauncher"
 # No packagemanager launcher: it is a command-line tool, run from bat/packagemanager.bat,
 # like bin/packagemanager on Mac and Linux (no packagemanager.exe or PackageManager.app).
+# No loganalyser launcher either (#340): LogAnalyser prints its result to the console,
+# which an exe without --win-console does not have; run it from bat/loganalyser.bat,
+# like bin/loganalyser on Mac and Linux (no LogAnalyser.app).
+
+# DensiTree (#340): a standalone JAR, not a BEAST module, so not _launcher(): its own
+# main JAR and heap, as DensiTree.app on Mac and bat/densitree.bat. The empty
+# arguments= stops jpackage giving it the main launcher's -window. Step 5 patches
+# densitree.cfg to classpath mode with DensiTree.jar alone.
+DENSITREE_LAUNCHER=()
+if $DENSITREE_FOUND; then
+    # Git Bash converts paths on jpackage's command line, not in this file: give the
+    # icon as C:/... (cygpath -m; forward slashes, as backslashes escape in properties)
+    DENSITREE_ICO="$RELEASE_DIR/common/tools/DensiTree.ico"
+    command -v cygpath >/dev/null 2>&1 && DENSITREE_ICO=$(cygpath -m "$DENSITREE_ICO")
+    printf '%s\n' \
+        "main-jar=DensiTree.jar" \
+        "main-class=viz.DensiTree" \
+        "icon=$DENSITREE_ICO" \
+        "java-options=-Xmx4g -Duser.language=en -Dfile.encoding=UTF-8" \
+        "arguments=" \
+        > "$LAUNCHERS_DIR/densitree.properties"
+    DENSITREE_LAUNCHER=(--add-launcher "densitree=$LAUNCHERS_DIR/densitree.properties")
+fi
 
 # ── Step 3: jpackage app-image ────────────────────────────────────────────────
 # --name beast → primary exe is beast.exe; --add-launcher adds one exe per tool.
@@ -183,8 +203,8 @@ jpackage --type app-image \
     --add-launcher    "beauti=$LAUNCHERS_DIR/beauti.properties" \
     --add-launcher    "treeannotator=$LAUNCHERS_DIR/treeannotator.properties" \
     --add-launcher    "logcombiner=$LAUNCHERS_DIR/logcombiner.properties" \
-    --add-launcher    "loganalyser=$LAUNCHERS_DIR/loganalyser.properties" \
-    --add-launcher    "applauncher=$LAUNCHERS_DIR/applauncher.properties"
+    --add-launcher    "applauncher=$LAUNCHERS_DIR/applauncher.properties" \
+    ${DENSITREE_LAUNCHER[@]+"${DENSITREE_LAUNCHER[@]}"}
 
 rm -rf "$LAUNCHERS_DIR"; LAUNCHERS_DIR=  # consumed; clear so EXIT trap skips it
 
@@ -265,6 +285,13 @@ for jar in "$BUNDLE/app/resolver/"*.jar; do
     echo "app.classpath=\$APPDIR\\resolver\\$(basename "$jar")"
 done > "$RESOLVER_CP_LINES"
 for cfg in "$BUNDLE/app/"*.cfg; do
+    # densitree.cfg (#340) stays in classpath mode: DensiTree is not a module and loads
+    # no BEAST packages, so no module path and no resolver. jpackage puts every JAR of
+    # the input on its classpath; keep DensiTree.jar alone.
+    if [ "$(basename "$cfg")" = "densitree.cfg" ]; then
+        sed -i -e '/^app\.classpath=/{/DensiTree\.jar/!d;}' "$cfg"
+        continue
+    fi
     # Only the beast launcher loads the BEAGLE JNI library.
     NATIVE_ACCESS="javafx.graphics,javafx.media,javafx.web"
     [ "$(basename "$cfg")" = "beast.cfg" ] && NATIVE_ACCESS="$NATIVE_ACCESS,beagle"
@@ -328,24 +355,29 @@ PASS=0; FAIL=0
 _ok()   { echo "  [ok]  $*"; PASS=$((PASS + 1)); }
 _fail() { echo "  [FAIL] $*"; FAIL=$((FAIL + 1)); }
 
-for f in beast.exe beauti.exe treeannotator.exe logcombiner.exe \
-          loganalyser.exe applauncher.exe \
+for f in beast.exe beauti.exe treeannotator.exe logcombiner.exe applauncher.exe \
           runtime/bin/java.exe app version.xml examples; do
     [ -e "$BUNDLE/$f" ] && _ok "$f present" || _fail "$f MISSING"
 done
 [ ! -e "$BUNDLE/packagemanager.exe" ] \
     && _ok "no packagemanager.exe (bat/packagemanager.bat only)" \
     || _fail "packagemanager.exe present — the package manager ships only as bat/packagemanager.bat"
+[ ! -e "$BUNDLE/loganalyser.exe" ] \
+    && _ok "no loganalyser.exe (bat/loganalyser.bat only)" \
+    || _fail "loganalyser.exe present — LogAnalyser ships only as bat/loganalyser.bat"
 
 for f in applauncher.bat beast.bat beauti.bat densitree.bat \
           loganalyser.bat logcombiner.bat packagemanager.bat treeannotator.bat; do
     [ -e "$BUNDLE/bat/$f" ] && _ok "bat/$f present" || _fail "bat/$f MISSING"
 done
 
+# one .cfg per exe: beast, beauti, treeannotator, logcombiner, applauncher, and densitree
+CFG_EXPECTED=5
+$DENSITREE_FOUND && CFG_EXPECTED=6
 CFG_COUNT=$(find "$BUNDLE/app" -name "*.cfg" | wc -l | tr -d ' ')
-[ "$CFG_COUNT" -ge 6 ] \
+[ "$CFG_COUNT" -eq "$CFG_EXPECTED" ] \
     && _ok "app/ has ${CFG_COUNT} .cfg files" \
-    || _fail "app/ has too few .cfg files: ${CFG_COUNT}"
+    || _fail "app/ has ${CFG_COUNT} .cfg files, expected ${CFG_EXPECTED}"
 
 grep -q 'app.mainmodule' "$BUNDLE/app/beast.cfg" \
     && _ok "app/beast.cfg patched to module-path mode" \
@@ -365,6 +397,7 @@ RES_COUNT=$(find "$BUNDLE/app/resolver" -name "*.jar" 2>/dev/null | wc -l | tr -
     || _fail "Maven resolver JARs in app/ — their split packages stop the JVM at start"
 CFG_NO_RESOLVER=""
 for cfg in "$BUNDLE/app/"*.cfg; do
+    [ "$(basename "$cfg")" = "densitree.cfg" ] && continue  # not a BEAST launcher, checked below
     if ! grep -q -- '--add-reads=beast.pkgmgmt=ALL-UNNAMED' "$cfg" \
             || [ "$(grep -c '^app\.classpath=.*resolver' "$cfg")" -ne "$RES_COUNT" ]; then
         CFG_NO_RESOLVER="$CFG_NO_RESOLVER $(basename "$cfg")"
@@ -401,6 +434,22 @@ if $DENSITREE_FOUND; then
     [ -f "$BUNDLE/app/DensiTree.jar" ] \
         && _ok "app/DensiTree.jar present" \
         || _fail "app/DensiTree.jar MISSING"
+    [ -e "$BUNDLE/densitree.exe" ] \
+        && _ok "densitree.exe present" \
+        || _fail "densitree.exe MISSING"
+    DT_CFG="$BUNDLE/app/densitree.cfg"
+    if [ -f "$DT_CFG" ] && grep -q '^app\.mainclass=viz\.DensiTree' "$DT_CFG" \
+            && [ "$(grep -c '^app\.classpath=' "$DT_CFG")" -eq 1 ] \
+            && grep -q '^app\.classpath=.*DensiTree\.jar' "$DT_CFG" \
+            && ! grep -q -- '--module-path\|^app\.mainmodule\|^arguments=' "$DT_CFG"; then
+        _ok "app/densitree.cfg runs viz.DensiTree from DensiTree.jar alone (classpath mode, no -window)"
+    else
+        _fail "app/densitree.cfg is not classpath mode with DensiTree.jar alone: $(tr '\n' ' ' 2>/dev/null < "$DT_CFG")"
+    fi
+else
+    [ ! -e "$BUNDLE/densitree.exe" ] \
+        && _ok "no densitree.exe (DensiTree.jar not found)" \
+        || _fail "densitree.exe present without DensiTree.jar"
 fi
 
 if command -v file >/dev/null 2>&1; then
