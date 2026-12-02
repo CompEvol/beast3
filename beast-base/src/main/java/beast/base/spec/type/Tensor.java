@@ -119,33 +119,43 @@ public interface Tensor<D extends Domain<T>, T> {
         if (value == null || !domain.isValid(value) || !(this instanceof Bounded<?> bounded)) {
             return "is not in the domain " + domain.getClass().getSimpleName();
         }
-        String priors = boundingPriors();
+        String priors = boundingPriors(value);
         return "is outside the allowed range " + bounded.boundsToString()
                 + (priors.isEmpty() ? "" : ", set by " + priors);
     }
 
-    /** the IDs of the distributions on this parameter whose support is narrower than the domain */
+    /**
+     * The IDs of the distributions on this parameter whose bounds exclude the value, e.g. only
+     * the prior that sets the upper bound when the value is too high. If none excludes it
+     * outright (e.g. the value is on an open bound), the IDs of all the distributions whose
+     * support is narrower than the domain.
+     */
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    private String boundingPriors() {
+    private String boundingPriors(T value) {
         if (!(this instanceof BEASTInterface b) || b.getID() == null || !(getDomain() instanceof Bounded domainBounds)) {
             return "";
         }
-        List<String> ids = new ArrayList<>();
+        List<String> excluding = new ArrayList<>();
+        List<String> narrowing = new ArrayList<>();
         for (BEASTInterface o : b.getOutputs()) {
             if (o instanceof TensorDistribution<?, ?> d && !d.isAwaitingInit() && d.getArguments().contains(b.getID())) {
                 try {
                     Comparable lower = (Comparable) d.getLowerBoundOfParameter();
                     Comparable upper = (Comparable) d.getUpperBoundOfParameter();
-                    boolean narrower = (lower != null && lower.compareTo(domainBounds.getLower()) > 0)
-                            || (upper != null && upper.compareTo(domainBounds.getUpper()) < 0);
-                    if (narrower) {
-                        ids.add(d.getID() != null ? d.getID() : d.getClass().getSimpleName());
+                    boolean narrowsLower = lower != null && lower.compareTo(domainBounds.getLower()) > 0;
+                    boolean narrowsUpper = upper != null && upper.compareTo(domainBounds.getUpper()) < 0;
+                    String id = d.getID() != null ? d.getID() : d.getClass().getSimpleName();
+                    if (narrowsLower || narrowsUpper) {
+                        narrowing.add(id);
+                    }
+                    if ((narrowsLower && lower.compareTo(value) > 0) || (narrowsUpper && upper.compareTo(value) < 0)) {
+                        excluding.add(id);
                     }
                 } catch (RuntimeException e) {
                     // a distribution that can't give its bounds is left out of the message
                 }
             }
         }
-        return String.join(", ", ids);
+        return String.join(", ", excluding.isEmpty() ? narrowing : excluding);
     }
 }

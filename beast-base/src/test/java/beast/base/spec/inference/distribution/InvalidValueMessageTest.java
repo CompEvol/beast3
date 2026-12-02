@@ -126,6 +126,33 @@ public class InvalidValueMessageTest {
         assertEquals(4.9, shape.get());
     }
 
+    /** #332: with one prior setting each bound, only the prior whose bound the value breaks is named */
+    @Test
+    public void testOnlyThePriorThatRejectsTheValueIsNamed() {
+        RealScalarParam<PositiveReal> shape = new RealScalarParam<>(1.0, PositiveReal.INSTANCE);
+        shape.setID("gammaShape");
+        // LowerPrior sets the lower bound 0.1 (its upper bound, 100, is above UpperPrior's)
+        Uniform lowerPrior = new Uniform(null,
+                new RealScalarParam<>(0.1, Real.INSTANCE),
+                new RealScalarParam<>(100.0, Real.INSTANCE));
+        lowerPrior.setID("LowerPrior");
+        lowerPrior.paramInput.setValue(shape, lowerPrior);
+        lowerPrior.initAndValidate();
+        // UpperPrior sets the upper bound 5
+        Uniform upperPrior = new Uniform(null,
+                new RealScalarParam<>(0.0, Real.INSTANCE),
+                new RealScalarParam<>(5.0, Real.INSTANCE));
+        upperPrior.setID("UpperPrior");
+        upperPrior.paramInput.setValue(shape, upperPrior);
+        upperPrior.initAndValidate();
+
+        String message = assertThrows(IllegalArgumentException.class, () -> shape.set(5.1)).getMessage();
+        assertEquals("gammaShape = 5.1 is outside the allowed range [0.1,5.0], set by UpperPrior", message);
+
+        message = assertThrows(IllegalArgumentException.class, () -> shape.set(0.05)).getMessage();
+        assertEquals("gammaShape = 0.05 is outside the allowed range [0.1,5.0], set by LowerPrior", message);
+    }
+
     /** #332: without a prior that narrows it, a value outside the domain names the domain's simple name */
     @Test
     public void testDomainFailureUsesSimpleName() {

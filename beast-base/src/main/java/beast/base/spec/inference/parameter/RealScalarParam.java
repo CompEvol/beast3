@@ -68,7 +68,6 @@ public class RealScalarParam<D extends Real> extends StateNode implements RealSc
         this.domain = (D) domainTypeInput.get();
 
         if (!isValid(value)) {
-        	isValid(value);
             throw new IllegalArgumentException(invalidValueMessage(value, -1));
         }
 
