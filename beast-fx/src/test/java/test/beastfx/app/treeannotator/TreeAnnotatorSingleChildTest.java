@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import beast.base.evolution.tree.Node;
 import beast.base.evolution.tree.Tree;
+import beast.base.parser.NexusParser;
 import beastfx.app.treeannotator.TreeAnnotator;
 
 /**
@@ -96,14 +97,63 @@ class TreeAnnotatorSingleChildTest {
         }
     }
 
-    @Test
-    void namedSingleChildNodeIsRefused() throws IOException {
+    private Path namedSingleChild() throws IOException {
         Path file = dir.resolve("named.trees");
         Files.writeString(file, "#NEXUS\nBegin trees;\ntree STATE_0 = (((A:1,B:1):1)F:1,(C:1,(D:0.5,E:0.5):0.5):1):0.0;\nEnd;\n");
+        return file;
+    }
+
+    private static void assertRefusesNamedNode(IllegalArgumentException e) {
+        assertTrue(e.getMessage().contains("'F'") && e.getMessage().contains("sampled ancestor"), e.getMessage());
+    }
+
+    @Test
+    void namedSingleChildNodeIsRefused() throws IOException {
+        Path file = namedSingleChild();
         TreeAnnotator annotator = new TreeAnnotator();
         TreeAnnotator.TreeSet set = annotator.new MemoryFriendlyTreeSet(file.toString(), 0);
         set.reset();
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, set::next);
-        assertTrue(e.getMessage().contains("'F'") && e.getMessage().contains("sampled ancestor"), e.getMessage());
+        assertRefusesNamedNode(assertThrows(IllegalArgumentException.class, set::next));
+        // FastTreeSet reads every tree in its constructor
+        assertRefusesNamedNode(assertThrows(IllegalArgumentException.class,
+                () -> annotator.new FastTreeSet(file.toString(), 0)));
+    }
+
+    /** Runs TreeAnnotator on the trees under a single-child root, as `treeannotator` would, and reads the summary tree. */
+    private Tree annotate(String topology, Path target, boolean lowMem) throws Exception {
+        Path in = nexus("single", true);
+        Path out = dir.resolve("summary-" + topology + "-" + lowMem + ".tree");
+        TreeAnnotator annotator = new TreeAnnotator();
+        annotator.topologyInput.setValue(topology, annotator);
+        if (target != null) {
+            annotator.targetInput.setValue(target.toString(), annotator);
+        }
+        annotator.run(0, lowMem, 0.0, 0.8, in.toString(), out.toString());
+        assertTrue(Files.exists(out), "no summary tree written for -topology " + topology);
+        NexusParser parser = new NexusParser();
+        parser.parseFile(out.toFile());
+        Tree summary = parser.trees.get(0);
+        assertEquals(9, summary.getNodeCount(), "binary summary tree on 5 taxa");
+        for (Node node : summary.getNodesAsArray()) {
+            assertTrue(node.getChildCount() == 0 || node.getChildCount() == 2, "binary summary tree");
+        }
+        return summary;
+    }
+
+    @Test
+    void mccTreeOfTreesWithASingleChildRoot() throws Exception {
+        for (boolean lowMem : new boolean[] {false, true}) {
+            Tree summary = annotate("MCC", null, lowMem);
+            assertEquals(3.0, summary.getRoot().getHeight(), 1e-9);
+        }
+    }
+
+    @Test
+    void targetTreeWithASingleChildRoot() throws Exception {
+        // a target such as SIEVE's MAP tree, with a root above the trunk
+        Path target = dir.resolve("target.tree");
+        Files.writeString(target, "#NEXUS\nBegin trees;\ntree MAP = ((((A:1,B:1):1,C:2):1,(D:1,E:1):2):0.5):0.0;\nEnd;\n");
+        Tree summary = annotate("target", target, false);
+        assertEquals(3.0, summary.getRoot().getHeight(), 1e-9);
     }
 }
