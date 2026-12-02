@@ -27,13 +27,15 @@ public class UserTargetTreeTopologyService implements TopologySettingService {
             	NexusParser parser2 = new NexusParser();
             	parser2.parseFile(new File(targetTreeFileName));
             	Tree targetTree = parser2.trees.get(0);
-            	return targetTree;
+            	// collapsed like the tree set's trees, so the clades match (#333)
+            	return TreeAnnotator.collapseSingleChildNodes(targetTree);
             } else {
                 try {
                     TreeParser parser2 = new TreeParser();
                     parser2.initByName("IsLabelledNewick", true, "newick", tree);
                     Tree targetTree = parser2;
-                	return targetTree;
+                	// collapsed like the tree set's trees, so the clades match (#333)
+                	return TreeAnnotator.collapseSingleChildNodes(targetTree);
                 } catch (Exception e) {
                     Log.err.println("Error Parsing Target Tree: " + e.getMessage());
                     return null;
