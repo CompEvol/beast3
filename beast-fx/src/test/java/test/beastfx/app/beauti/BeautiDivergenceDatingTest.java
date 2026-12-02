@@ -4,6 +4,7 @@ package test.beastfx.app.beauti;
 import beastfx.app.beauti.BeautiTabPane;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
+import javafx.scene.Node;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -241,8 +242,8 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
         assertPriorsEqual("YuleModel.t:tree", "YuleBirthRatePrior.t:tree", "GammaShapePrior.s:noncoding", "KappaPrior.s:noncoding", "FrequenciesPrior.s:noncoding", "GammaShapePrior.s:1stpos", "FrequenciesPrior.s:1stpos", "KappaPrior.s:1stpos", "GammaShapePrior.s:2ndpos", "FrequenciesPrior.s:2ndpos", "KappaPrior.s:2ndpos", "GammaShapePrior.s:3rdpos", "FrequenciesPrior.s:3rdpos", "KappaPrior.s:3rdpos", "MutationRatePrior.s:noncoding", "MutationRatePrior.s:1stpos", "MutationRatePrior.s:2ndpos");
         assertTraceLogEqual("posterior", "likelihood", "prior", "treeLikelihood.3rdpos", "treeLikelihood.noncoding", "TreeHeight.t:tree", "YuleModel.t:tree", "birthRate.t:tree", "treeLikelihood.1stpos", "treeLikelihood.2ndpos", "gammaShape.s:noncoding", "kappa.s:noncoding", "kappa.s:1stpos", "gammaShape.s:1stpos", "kappa.s:2ndpos", "gammaShape.s:2ndpos", "kappa.s:3rdpos", "gammaShape.s:3rdpos", "mutationRate.s:noncoding", "mutationRate.s:1stpos", "mutationRate.s:2ndpos", "freqParameter.s:3rdpos", "freqParameter.s:1stpos", "freqParameter.s:2ndpos", "freqParameter.s:noncoding");
 
-        //7a. Create a Normal calibration prior
-        warning("7a. Create a Normal calibration prior");
+        //7a. Create a calibration prior
+        warning("7a. Create a calibration prior");
         selectTab(robot, "Priors");
 //        Component c = beautiFrame.robot().finder().findByName("addItem");
 //        JButtonFixture addButton = new JButtonFixture(robot(), (JButton) c);
@@ -262,18 +263,19 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
         robot.clickOn("OK");
         
 
-        //7b. and monophyletic constraint on Human-Chimp split of 6 +/- 0.5.
+        //7b. and monophyletic constraint on Human-Chimp split of about 6 +/- 0.5 (log-normal).
 		selectTab(robot, "Priors");
 		clickOnNodesWithID(robot, "Human-Chimp.prior.isMonophyletic");
 		clickOnNodesWithID(robot, "Human-Chimp.prior.distr");
-		robot.clickOn("Normal");
+		clickOnListItem(robot, "Log Normal"); // an age is positive: Normal is not offered (#346)
         scrollToBottom(robot);
 		clickOnNodesWithID(robot, "Human-Chimp.prior.editButton");
         scrollToBottom(robot);
 		
 
-		robot.doubleClickOn("#mean").write("6");//.selectAll().setText("6");
-		robot.doubleClickOn("#sigma").write("0.5");//.selectAll().setText("0.5");
+		writeInField(robot, "M", "1.79"); // median 6 = e^1.79
+		writeInField(robot, "S", "0.083"); // sd about 0.5, as Normal(6, 0.5)
+		assertCalibration(1.79, 0.083);
 		
 		printBeautiState();
         assertStateEquals("Tree.t:tree", "birthRate.t:tree", "kappa.s:noncoding", "gammaShape.s:noncoding", "kappa.s:1stpos", "gammaShape.s:1stpos", "kappa.s:2ndpos", "gammaShape.s:2ndpos", "kappa.s:3rdpos", "gammaShape.s:3rdpos", "mutationRate.s:noncoding", "mutationRate.s:1stpos", "mutationRate.s:2ndpos", "clockRate.c:clock", "freqParameter.s:1stpos", "freqParameter.s:3rdpos", "freqParameter.s:2ndpos", "freqParameter.s:noncoding");
@@ -506,8 +508,8 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
             assertTraceLogEqual("posterior", "likelihood", "prior", "treeLikelihood.1stpos", "treeLikelihood.2ndpos", "treeLikelihood.3rdpos", "treeLikelihood.noncoding", "TreeHeight.t:tree", "YuleModel.t:tree", "birthRate.t:tree", "kappa.s:noncoding", "gammaShape.s:noncoding", "mutationRate.s:noncoding", "kappa.s:1stpos", "gammaShape.s:1stpos", "mutationRate.s:1stpos", "kappa.s:2ndpos", "gammaShape.s:2ndpos", "mutationRate.s:2ndpos", "kappa.s:3rdpos", "gammaShape.s:3rdpos", "mutationRate.s:3rdpos");
 
 
-            //7a. Create a Normal calibration prior
-            warning("7a. Create a Normal calibration prior");
+            //7a. Create a calibration prior
+            warning("7a. Create a calibration prior");
             selectTab(robot, "Priors");
             robot.clickOn("#TreeDistribution").clickOn("Calibrated Yule Model");
             screenshot(PREFIX + "Prior1.png");
@@ -530,17 +532,18 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
             assertPriorsEqual("CalibratedYuleModel.t:tree", "CalibratedYuleBirthRatePrior.t:tree", "GammaShapePrior.s:1stpos", "GammaShapePrior.s:2ndpos", "GammaShapePrior.s:3rdpos", "GammaShapePrior.s:noncoding", "KappaPrior.s:1stpos", "KappaPrior.s:2ndpos", "KappaPrior.s:3rdpos", "KappaPrior.s:noncoding", "Human-Chimp.prior");
             assertTraceLogEqual("posterior", "likelihood", "prior", "treeLikelihood.1stpos", "treeLikelihood.2ndpos", "treeLikelihood.3rdpos", "treeLikelihood.noncoding", "TreeHeight.t:tree", "kappa.s:noncoding", "gammaShape.s:noncoding", "mutationRate.s:noncoding", "kappa.s:1stpos", "gammaShape.s:1stpos", "mutationRate.s:1stpos", "kappa.s:2ndpos", "gammaShape.s:2ndpos", "mutationRate.s:2ndpos", "kappa.s:3rdpos", "gammaShape.s:3rdpos", "mutationRate.s:3rdpos", "CalibratedYuleModel.t:tree", "birthRateY.t:tree", "Human-Chimp.prior");
 
-            //7b. and monophyletic constraint on Human-Chimp split of 6 +/- 0.5.
-            warning("7b. and monophyletic constraint on Human-Chimp split of 6 +/- 0.5.");
+            //7b. and monophyletic constraint on Human-Chimp split of about 6 +/- 0.5 (log-normal).
+            warning("7b. and monophyletic constraint on Human-Chimp split of about 6 +/- 0.5 (log-normal).");
             selectTab(robot, "Priors");
     		clickOnNodesWithID(robot, "Human-Chimp.prior.isMonophyletic");
     		clickOnNodesWithID(robot, "Human-Chimp.prior.distr");
-    		robot.clickOn("Normal");
+    		clickOnListItem(robot, "Log Normal"); // an age is positive: Normal is not offered (#346)
     		clickOnNodesWithID(robot, "Human-Chimp.prior.editButton");
 
     		scrollToBottom(robot);
-    		robot.doubleClickOn("#mean").write("6");//.selectAll().setText("6");
-    		robot.doubleClickOn("#sigma").write("0.5");//.selectAll().setText("0.5");
+    		writeInField(robot, "M", "1.79"); // median 6 = e^1.79
+    		writeInField(robot, "S", "0.083"); // sd about 0.5, as Normal(6, 0.5)
+    		assertCalibration(1.79, 0.083);
             // beautiFrame.scrollBar().scrollToMaximum();
             screenshot(PREFIX + "TaxonSets.png");
             printBeautiState();
@@ -607,8 +610,8 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
         selectPartitions(robot, 0, 1, 2, 3);
         clickOnButtonWithText(robot, "-");
 
-        //7a. Create a Normal calibration prior
-        warning("7a. Create a Normal calibration prior");
+        //7a. Create a calibration prior
+        warning("7a. Create a calibration prior");
         selectTab(robot, "Priors");
         
     	selectFromCombobox(robot, "birthRate.t:3rdpos.distr", "Gamma");
@@ -635,21 +638,22 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
         printBeautiState();
         
         
-        //7b. and monophyletic constraint on Human-Chimp split of 6 +/- 0.5.
-        warning("7b. and monophyletic constraint on Human-Chimp split of 6 +/- 0.5.");
+        //7b. and monophyletic constraint on Human-Chimp split of about 6 +/- 0.5 (log-normal).
+        warning("7b. and monophyletic constraint on Human-Chimp split of about 6 +/- 0.5 (log-normal).");
         selectTab(robot, "Priors");
         clickOnNodesWithID(robot, "Human-Chimp.prior.isMonophyletic");
         printBeautiState();
         clickOnNodesWithID(robot, "Human-Chimp.prior.distr");
-        robot.clickOn("Normal");
+        clickOnListItem(robot, "Log Normal"); // an age is positive: Normal is not offered (#346)
         printBeautiState();
 		//robot.interact(()->robot.lookup("#Human-Chimp.prior.distr").queryAs(ComboBox.class).getSelectionModel().select("Normal"));
 
         
         clickOnNodesWithID(robot, "Human-Chimp.prior.editButton");
 
-        robot.doubleClickOn("#mean").write("6");//.selectAll().setText("6");
-        robot.doubleClickOn("#sigma").write("0.5");//.selectAll().setText("0.5");
+        writeInField(robot, "M", "1.79"); // median 6 = e^1.79
+        writeInField(robot, "S", "0.083"); // sd about 0.5, as Normal(6, 0.5)
+        assertCalibration(1.79, 0.083);
         printBeautiState();
 
         //8. Run MCMC and look at results in Tracer, TreeAnnotator->FigTree
@@ -678,6 +682,40 @@ public class BeautiDivergenceDatingTest extends BeautiBase {
         System.err.println("total time: " + (t1 - t0) / 1000 + " seconds");
 
     }
+
+	/**
+	 * Clicks the item of the open drop-down list: a node with the same text in a panel of
+	 * another tab, which is hidden, would be clicked at its position on the screen instead.
+	 */
+	private void clickOnListItem(FxRobot robot, String text) {
+		robot.clickOn(robot.lookup(n -> n instanceof javafx.scene.control.ListCell<?> cell && text.equals(cell.getText())
+				&& n.getScene() != null && n.getScene().getWindow() instanceof javafx.stage.PopupWindow).queryAs(Node.class));
+	}
+
+	/**
+	 * Writes in the field of the panel that is showing: a field with the same ID in a panel
+	 * that is hidden (another tab, or a prior's closed editor) would be clicked at its
+	 * position on the screen instead, e.g. M of the birth rate prior's log-normal.
+	 */
+	private void writeInField(FxRobot robot, String id, String text) {
+		robot.doubleClickOn(robot.lookup(n -> id.equals(n.getId()) && isShowing(n)).queryAs(Node.class)).write(text);
+	}
+
+	private static boolean isShowing(Node node) {
+		for (Node n = node; n != null; n = n.getParent()) {
+			if (!n.isVisible()) {
+				return false;
+			}
+		}
+		return node.getScene() != null;
+	}
+
+	/** the Human-Chimp calibration is the log-normal with the M and S written in BEAUti */
+	private void assertCalibration(double m, double s) {
+		Object distr = ((beast.base.spec.evolution.tree.MRCAPrior) doc.pluginmap.get("Human-Chimp.prior")).distInput.get();
+		beast.base.spec.inference.distribution.LogNormal logNormal = org.junit.jupiter.api.Assertions
+				.assertInstanceOf(beast.base.spec.inference.distribution.LogNormal.class, distr);
+		org.junit.jupiter.api.Assertions.assertEquals(m, logNormal.MParameterInput.get().get(), 1e-12);
+		org.junit.jupiter.api.Assertions.assertEquals(s, logNormal.SParameterInput.get().get(), 1e-12);
+	}
 }
-
-

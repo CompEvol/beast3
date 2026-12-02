@@ -1,9 +1,15 @@
 package test.beastfx.app.beauti;
 
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +21,7 @@ import org.testfx.util.WaitForAsyncUtils;
 import beastfx.app.beauti.BeautiTabPane;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.DialogPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -64,9 +71,22 @@ public class BeautiMRCAPriorTest extends BeautiBase {
 		selectTab(robot, "Priors");
 		assertNoMessageShowing(robot, "after returning to the priors panel");
 
+		// the tree is in ages: each distribution on positive values is offered once (#346)
+		List<String> labels = new ArrayList<>();
+		for (Object item : robot.lookup(n -> "twoAnolis.prior.distr".equals(n.getId())).queryAs(ComboBox.class).getItems()) {
+			labels.add(item.toString());
+		}
+		assertEquals(new HashSet<>(labels).size(), labels.size(), "listed more than once: " + labels);
+		for (String label : new String[] {"Log Normal", "Exponential", "Gamma", "Inverse Gamma", "Bounded Real", "Offset Real"}) {
+			assertTrue(labels.contains(label), label + " not offered for the age of a node: " + labels);
+		}
+		for (String label : new String[] {"Normal", "Uniform", "Laplace", "Beta", "Poisson", "Geometric", "Bounded Int", "Offset Int"}) {
+			assertFalse(labels.contains(label), label + " offered for the age of a node: " + labels);
+		}
+
 		// and picking a distribution should still work
 		clickOnNodesWithID(robot, "twoAnolis.prior.distr");
-		robot.clickOn("Normal");
+		robot.clickOn("Log Normal");
 		WaitForAsyncUtils.waitForFxEvents();
 		assertNoMessageShowing(robot, "after selecting a distribution");
 	}

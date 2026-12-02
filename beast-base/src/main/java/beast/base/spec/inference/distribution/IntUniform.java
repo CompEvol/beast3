@@ -72,6 +72,11 @@ public class IntUniform extends ScalarDistribution<IntScalar<Int>, Integer> { //
     }
 
     @Override
+    public boolean isIntegerDistribution() {
+        return true;
+    }
+
+    @Override
     public double calculateLogP() {
         logP = getApacheDistribution().logProbability(param.get()); // no unboxing needed, faster
         return logP;

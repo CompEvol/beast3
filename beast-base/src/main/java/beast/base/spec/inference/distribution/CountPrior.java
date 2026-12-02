@@ -9,6 +9,7 @@ import beast.base.core.Description;
 import beast.base.core.Input;
 import beast.base.core.Input.Validate;
 import beast.base.inference.StateNode;
+import beast.base.spec.domain.NonNegativeInt;
 import beast.base.spec.type.BoolVector;
 import beast.base.spec.type.IntScalar;
 
@@ -35,8 +36,9 @@ import beast.base.spec.type.IntScalar;
         "so log p = log p_count(s) - log C(K, s) - log P_count(S <= K) for s of the K indicators on.")
 public class CountPrior extends TensorDistribution<BoolVector, Boolean> implements IndicatorPrior {
 
-    // any integer distribution on the count, e.g. Poisson, whatever the domain of its own parameter
-    final public Input<ScalarDistribution<? extends IntScalar<?>, Integer>> countInput = new Input<>("count",
+    // a distribution on counts (0, 1, 2, ...), e.g. Poisson. The declared domain is what BEAUti
+    // offers for this input (#347); initAndValidate checks it for XML, which is not type checked.
+    final public Input<ScalarDistribution<? extends IntScalar<? extends NonNegativeInt>, Integer>> countInput = new Input<>("count",
             "distribution of the number of indicators that are on, e.g. Poisson; its param is not used",
             Validate.REQUIRED);
 
@@ -52,7 +54,7 @@ public class CountPrior extends TensorDistribution<BoolVector, Boolean> implemen
     public CountPrior() {
     }
 
-    public CountPrior(BoolVector param, ScalarDistribution<? extends IntScalar<?>, Integer> count) {
+    public CountPrior(BoolVector param, ScalarDistribution<? extends IntScalar<? extends NonNegativeInt>, Integer> count) {
         try {
             initByName("param", param, "count", count);
         } catch (Exception e) {
@@ -63,6 +65,30 @@ public class CountPrior extends TensorDistribution<BoolVector, Boolean> implemen
 
     @Override
     public void initAndValidate() {
+        ScalarDistribution<?, ?> count = countInput.get();
+        if (!count.isIntegerDistribution()) {
+            // a continuous count would fail with a ClassCastException on the first evaluation
+            throw new IllegalArgumentException("The count of " + getID() + " must be a distribution on "
+                    + "whole numbers, e.g. Poisson, but " + count.getClass().getSimpleName()
+                    + (count.getID() != null ? " (" + count.getID() + ")" : "") + " is continuous");
+        }
+        // the normaliser P(S <= K) is over 0..K, so the count must not put probability on
+        // negative numbers, as the declared NonNegativeInt says; XML is not type checked.
+        // Only the starting values are checked: an estimated bound or offset can still move.
+        Number lower;
+        try {
+            lower = (Number) count.getLowerBoundOfParameter();
+        } catch (RuntimeException e) {
+            // no bounds known for this distribution
+            lower = null;
+        }
+        if (lower != null && lower.intValue() < 0) {
+            throw new IllegalArgumentException("The count of " + getID() + " must be a distribution on "
+                    + "0, 1, 2, ..., but " + count.getClass().getSimpleName()
+                    + (count.getID() != null ? " (" + count.getID() + ")" : "") + " allows counts down to "
+                    + (lower.intValue() == Integer.MIN_VALUE ? "minus infinity" : lower)
+                    + ". Raise its lower bound or offset to 0 or more.");
+        }
         countIsFixed = hasConstantInputs(countInput.get());
         normaliserK = -1;
         super.initAndValidate();
