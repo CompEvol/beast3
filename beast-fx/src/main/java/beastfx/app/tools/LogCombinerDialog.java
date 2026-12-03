@@ -34,7 +34,6 @@ import java.util.Optional;
 
 import beast.base.core.BEASTVersion2;
 import beast.base.core.Log;
-import beast.pkgmgmt.BEASTVersion;
 import beastfx.app.beauti.ThemeProvider;
 import beastfx.app.util.Alert;
 import beastfx.app.util.Console;
@@ -49,7 +48,7 @@ public class LogCombinerDialog extends Console {
 
         Dialog<String> dialog = new Dialog<>();
     	LogCombiner combiner = new LogCombiner();
-        dialog.setTitle("LogCombiner " + BEASTVersion.INSTANCE.getVersion());
+        dialog.setTitle("LogCombiner " + BEASTVersion2.INSTANCE.getVersion());
         FXMLLoader fl = new FXMLLoader();
         fl.setClassLoader(getClass().getClassLoader());
         fl.setLocation(LogCombiner.class.getResource("logcombiner.fxml"));

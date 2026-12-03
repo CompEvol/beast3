@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import beast.pkgmgmt.BEASTVersion;
 import beast.pkgmgmt.PackageManager;
 import beastfx.app.util.Alert;
 import beastfx.app.util.FXUtils;
@@ -66,7 +67,7 @@ public class JPackageRepositoryDialog extends DialogPane {
     
 	public JPackageRepositoryDialog(final Pane frame) {
 		Dialog<Void> dlg = new Dialog<>();
-        dlg.setTitle("BEAST 2 Package Repository Manager");
+        dlg.setTitle("BEAST " + BEASTVersion.INSTANCE.getMajorVersion() + " Package Repository Manager");
         // Get current list of URLs:
         List<URL> urls;
         try {

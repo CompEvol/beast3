@@ -3,12 +3,25 @@ package beast.base.core;
 import beast.pkgmgmt.BEASTVersion;
 
 /**
- * Version information for the beast-base module.
+ * Version information for the beast-base module, which ships in the BEAST.base package.
  * <p>
- * Overrides {@link BEASTVersion} because beast-base and beast-pkgmgmt
- * can be versioned independently.
+ * {@link BEASTVersion} is the version of beast-pkgmgmt, the launcher, which is part of the
+ * installed application. The package manager can upgrade the BEAST.base package in place
+ * without upgrading the launcher, so the two versions can differ: after a BEAST.base point
+ * release, this class gives the new version and {@link BEASTVersion} the installed one. That
+ * is why this class overrides the version instead of inheriting it (added in BEAST 2.4.1, so
+ * the apps report the package's version: CompEvol/beast2#548).
  * <p>
- * To cut a final release, set {@code PRERELEASE} to {@code null}.
+ * Which to use:
+ * <ul>
+ * <li>this class, for the version of BEAST, BEAUti and the other apps: window titles, About
+ * dialogs, messages, and the version written into XML or other output;</li>
+ * <li>{@link BEASTVersion}, for package management: the package manager, package repository
+ * and package app launcher dialogs, and package dependency checks.</li>
+ * </ul>
+ * <p>
+ * Both classes are set at each release (see RELEASING.md). To cut a final release, set
+ * {@code PRERELEASE} to {@code null} in both.
  */
 public class BEASTVersion2 extends BEASTVersion {
 

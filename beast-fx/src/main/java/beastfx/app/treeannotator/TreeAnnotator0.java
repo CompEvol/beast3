@@ -42,6 +42,7 @@ import beast.base.util.DiscreteStatistics;
 import beast.base.util.FileUtils;
 import beast.base.util.HeapSort;
 import beast.pkgmgmt.Arguments;
+import beast.base.core.BEASTVersion2;
 import beast.pkgmgmt.BEASTVersion;
 
 import beastfx.app.util.Console;
@@ -59,7 +60,7 @@ import javafx.scene.control.ButtonBar.ButtonData;
  */
 public class TreeAnnotator0 extends Console {
 
-    private final static BEASTVersion version = new BEASTVersion();
+    private final static BEASTVersion version = BEASTVersion2.INSTANCE;
 
     private final static boolean USE_R = false;
 
@@ -1211,7 +1212,7 @@ public class TreeAnnotator0 extends Console {
         
 	        	try {
 					Dialog<String> dialog = new Dialog<>();
-				    dialog.setTitle("TreeAnnotator " + BEASTVersion.INSTANCE.getVersion());
+				    dialog.setTitle("TreeAnnotator " + BEASTVersion2.INSTANCE.getVersion());
 				    FXMLLoader fl = new FXMLLoader();
 				    fl.setClassLoader(getClass().getClassLoader());
 				    fl.setLocation(TreeAnnotator0.class.getResource("TreeAnnotator.fxml"));

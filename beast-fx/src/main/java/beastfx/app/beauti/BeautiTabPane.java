@@ -120,8 +120,13 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
     }
 
     void setTitle() {
-        ((Stage)getScene().getWindow()).setTitle("BEAUti 3: " + this.doc.getTemplateName() + " "
-                + doc.getFileName());
+        ((Stage)getScene().getWindow()).setTitle(title());
+    }
+
+    /** the window title: the version comes from BEASTVersion2, and is shown here only (#357) */
+    String title() {
+        return "BEAUti " + BEASTVersion2.INSTANCE.getVersionString() + ": " + doc.getTemplateName() + " "
+                + doc.getFileName();
     }
 
     void toggleVisible(int panelNr) {
@@ -1182,7 +1187,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
                 + "-template [template file] : BEAUti template to be used. Default " + BeautiConfig.TEMPLATE_DIR + "/Standard.xml\n"
         		+ "-nex [nexus data file] : nexus file to be read using template, multiple -nex arguments are allowed\n"
                 + "-xmldat [beast xml file] : as -nex but with BEAST 1 or 2 xml file instead of nexus file\n"
-                + "-xml [beast file] : BEAST 2 XML file to be loaded\n"
+                + "-xml [beast file] : BEAST " + BEASTVersion2.INSTANCE.getMajorVersion() + " XML file to be loaded\n"
                 + "-exitaction [writexml|usetemplate|usexml] : what to do after processing arguments\n"
                 + "-out [output file name] : file to be written\n"
                 + "-capture : captures stdout and stderr and make them available under Help/Messages menu\n"
@@ -1351,11 +1356,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
             beauti.setVisible(true);
             beauti.refreshPanel();
             Stage frame = primaryStage;
-            primaryStage.setTitle("BEAUti");
-            beauti.frame = primaryStage;
-
-            frame.setTitle("BEAUti 3: " + doc.getTemplateName()
-                    + " " + doc.getFileName());
+            frame.setTitle(beauti.title());
             beauti.frame = frame;
         	URL url = ClassLoader.getSystemClassLoader().getResource("beast/pkgmgmt/icons/beauti.png");
     		ImageView icon = new ImageView(url.toExternalForm());
