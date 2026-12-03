@@ -1,16 +1,21 @@
 package beastfx.app.util;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
+import org.testfx.util.WaitForAsyncUtils;
 
+import beast.base.core.Log;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 
@@ -20,9 +25,59 @@ import javafx.stage.Stage;
 @ExtendWith(ApplicationExtension.class)
 public class ConsoleResponsivenessTest {
 
+    /** the streams Console.start() replaces, put back after the test (#363) */
+    private static PrintStream out, err, logErr, logWarning, logInfo, logDebug, logTrace;
+    private Stage stage;
+
     @Start
     public void start(Stage stage) throws Exception {
+        out = System.out;
+        err = System.err;
+        logErr = Log.err;
+        logWarning = Log.warning;
+        logInfo = Log.info;
+        logDebug = Log.debug;
+        logTrace = Log.trace;
+        this.stage = stage;
         new Console().start(stage);
+    }
+
+    /**
+     * Puts back the streams and hides the console, so later tests in the same JVM don't write
+     * into it: it kept redrawing in CI's headless screen for the rest of the run, where a
+     * BufferOverflowException made every later JavaFX test fail (#363).
+     */
+    @AfterEach
+    public void restoreStreams() throws Exception {
+        System.setOut(out);
+        System.setErr(err);
+        Log.err = logErr;
+        Log.warning = logWarning;
+        Log.info = logInfo;
+        Log.debug = logDebug;
+        Log.trace = logTrace;
+        // an exception TestFX kept from this test's JavaFX thread is not re-thrown later; first,
+        // since asyncFx() re-throws a kept exception before it runs anything
+        WaitForAsyncUtils.clearExceptions();
+        // hide(), not close(): Console's close request handler calls System.exit
+        WaitForAsyncUtils.asyncFx(stage::hide).get();
+        // and any thrown while the console was hidden
+        WaitForAsyncUtils.clearExceptions();
+    }
+
+    /** after the test, what is written no longer goes to the console (#363) */
+    @AfterAll
+    public static void consoleNoLongerReceivesOutput() throws Exception {
+        int before = Console.textView.getLength();
+        System.out.println("after the console test: System.out");
+        System.err.println("after the console test: System.err");
+        Log.info.println("after the console test: Log.info");
+        Log.warning.println("after the console test: Log.warning");
+        Log.err.println("after the console test: Log.err");
+        // longer than the console's shortest time between updates, then let any update run
+        Thread.sleep(200);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(before, Console.textView.getLength(), "output after the test still went to the console");
     }
 
     /** how long the FX thread takes to run a task queued now, in ms */
