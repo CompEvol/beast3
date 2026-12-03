@@ -10,6 +10,7 @@
 
 ## Release steps
 
+0. Set the version strings and release notes: see the pre-tag checklist in [RELEASING.md](../RELEASING.md).
 1. Push a `v*` tag → `ci-publish.yml` publishes all modules to Maven Central.
 2. Trigger `Release Bundles` via GitHub Actions UI. No inputs — version is read from `pom.xml` (`-SNAPSHOT` stripped).
 3. Download bundles from the workflow run page (Artifacts section, 90-day retention).
