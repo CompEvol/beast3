@@ -228,6 +228,11 @@ public class Logger extends BEASTObject {
      * initialise log, open file (if necessary) and produce header of log
      */
     public void init() throws IOException {
+        if (FILE_MODE != LogFileMode.resume) {
+            // a new chain starts at sample 0: drop the offset an earlier resumed chain
+            // in this JVM left behind, or it is added to every sample this one logs
+            sampleOffset = -1;
+        }
         final boolean needsHeader = openLogFile();
         if (needsHeader) {
             if (modelInput.get() != null) {
