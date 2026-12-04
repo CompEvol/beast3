@@ -256,6 +256,8 @@ public abstract class ScalarDistribution<S extends Scalar<?,T>, T>
       * the underlying Apache Commons Statistics distribution.
       *
       * @return the support upper bound
+      * @throws UnsupportedOperationException if there is no Apache Commons Statistics
+      * distribution to take the bound from, and the subclass doesn't give one
       */
      @Override
      public T getUpperBoundOfParameter() {
@@ -266,7 +268,7 @@ public abstract class ScalarDistribution<S extends Scalar<?,T>, T>
         	 dist = getApacheDistribution();
          }
          if (dist == null) {
-        	 throw new RuntimeException("not implemented yet");
+        	 throw new UnsupportedOperationException("not implemented yet");
          }
          
          if (dist instanceof ContinuousDistribution cd) {

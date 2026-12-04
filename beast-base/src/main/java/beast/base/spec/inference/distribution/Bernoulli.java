@@ -69,12 +69,12 @@ public class Bernoulli extends ScalarDistribution<BoolScalar, Boolean> {
 
     @Override
     public Boolean getLowerBoundOfParameter() {
-        throw new IllegalStateException(getClass().getName() + " does not support lower bounds.");
+        throw new UnsupportedOperationException(getClass().getName() + " does not support lower bounds.");
     }
 
     @Override
     public Boolean getUpperBoundOfParameter() {
-        throw new IllegalStateException(getClass().getName() + " does not support upper bounds.");
+        throw new UnsupportedOperationException(getClass().getName() + " does not support upper bounds.");
     }
 
     @Override

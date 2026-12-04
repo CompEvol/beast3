@@ -333,4 +333,16 @@ class CountPriorTest {
         };
         assertThrows(UnsupportedOperationException.class, count::getLowerBoundOfParameter);
     }
+
+    /** Without an Apache Commons Statistics distribution, the upper bound is "no bound known" too (#366) */
+    @Test
+    void noApacheDistributionMeansNoUpperBound() {
+        Poisson count = new Poisson() {
+            @Override
+            protected org.apache.commons.statistics.distribution.PoissonDistribution getApacheDistribution() {
+                return null;
+            }
+        };
+        assertThrows(UnsupportedOperationException.class, count::getUpperBoundOfParameter);
+    }
 }
