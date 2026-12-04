@@ -99,7 +99,7 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
                 warnedAboutSingleChildNodes = true;
                 Log.warning("WARNING: collapsing unnamed internal nodes with a single child, for example a root "
                         + "above a trunk (" + (tree.getNodeCount() - collapsed.getNodeCount()) + " in "
-                        + (tree.getID() != null ? "tree " + tree.getID() : "the first such tree")
+                        + (hasName(tree) ? "tree " + tree.getID() : "the first such tree")
                         + "); the summary tree has none.");
             }
             return collapsed;
@@ -566,7 +566,7 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
             if (node.getChildCount() == 1) {
                 if (node.getID() != null) {
                     throw new IllegalArgumentException("Node '" + node.getID() + "'"
-                            + (tree.getID() != null ? " of tree " + tree.getID() : "")
+                            + (hasName(tree) ? " of tree " + tree.getID() : "")
                             + " has a single child. If it is a sampled ancestor, write it as a leaf with "
                             + "a zero-length branch, the form the SA package uses.");
                 }
@@ -588,6 +588,11 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
         Tree collapsed = new Tree(root);
         collapsed.setID(tree.getID());
         return collapsed;
+    }
+
+    /** whether the tree has an ID to name it by in a message: a NEXUS target tree's may be empty (#362) */
+    private static boolean hasName(Tree tree) {
+        return tree.getID() != null && !tree.getID().isBlank();
     }
 
     private static void spliceOutSingleChildNodes(Node node) {
@@ -1446,10 +1451,15 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
 	        app.parseArgs(args, true);
 	        annotator.initAndValidate();
 	        annotator.run();
+        } catch (IllegalArgumentException | IOException e) {
+        	// a problem with the input, such as a target tree that cannot be read (#362)
+        	Log.err.println("Error: " + e.getMessage());
+        	System.exit(1);
         } catch (OutOfMemoryError e) {
         	Log.warning("TreeAnnotator ran out of memory: " + e.getMessage());
         	Log.warning("You can subsample the tree set with LogCombiner or provide more memory to fix this.");
         	Log.warning("See https://www.beast2.org/increasing-memory-usage/ on how to provide more memory");
+        	System.exit(1);
         }
     }
 
@@ -1551,11 +1561,8 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
             }
         }
         
-        try {
-            run(burninPercentage, lowMem, posteriorLimit, hpd2D, inputFileName, outputFileName);
-        } catch (Exception e) {
-			e.printStackTrace();
-		}
+        // errors go to main(), which reports them and exits with status 1 (#362)
+        run(burninPercentage, lowMem, posteriorLimit, hpd2D, inputFileName, outputFileName);
 
 //        if (args.length == 0) {
 //        	// only need exit when in GUI mode
