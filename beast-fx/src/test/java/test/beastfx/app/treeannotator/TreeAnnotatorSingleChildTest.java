@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import beast.base.evolution.tree.Node;
 import beast.base.evolution.tree.Tree;
+import beast.base.evolution.tree.TreeParser;
 import beast.base.parser.NexusParser;
 import beastfx.app.treeannotator.TreeAnnotator;
 
@@ -155,5 +156,63 @@ class TreeAnnotatorSingleChildTest {
         Files.writeString(target, "#NEXUS\nBegin trees;\ntree MAP = ((((A:1,B:1):1,C:2):1,(D:1,E:1):2):0.5):0.0;\nEnd;\n");
         Tree summary = annotate("target", target, false);
         assertEquals(3.0, summary.getRoot().getHeight(), 1e-9);
+    }
+
+    @Test
+    void newickTargetTreeWithASingleChildRoot() throws Exception {
+        Path target = dir.resolve("target.nwk");
+        Files.writeString(target, "((((A:1,B:1):1,C:2):1,(D:1,E:1):2):0.5):0.0;\n");
+        Tree summary = annotate("target", target, false);
+        assertEquals(3.0, summary.getRoot().getHeight(), 1e-9);
+    }
+
+    /** Runs TreeAnnotator with the given target tree, expecting it to be refused. */
+    private IllegalArgumentException refusedTarget(Path target) throws IOException {
+        Path in = nexus("single", true);
+        Path out = dir.resolve("refused.tree");
+        TreeAnnotator annotator = new TreeAnnotator();
+        annotator.topologyInput.setValue("target", annotator);
+        if (target != null) {
+            annotator.targetInput.setValue(target.toString(), annotator);
+        }
+        return assertThrows(IllegalArgumentException.class,
+                () -> annotator.run(0, false, 0.0, 0.8, in.toString(), out.toString()));
+    }
+
+    /** A named single-child node in a target tree is refused with the same message for NEXUS and Newick (#362). */
+    @Test
+    void namedSingleChildNodeInTargetTreeIsRefused() throws Exception {
+        String newick = "((((A:1,B:1):1)F:1,C:2):1,(D:1,E:1):2):0.0;";
+        Path nwk = dir.resolve("named.nwk");
+        Files.writeString(nwk, newick + "\n");
+        Path nex = dir.resolve("named.nex");
+        Files.writeString(nex, "#NEXUS\nBegin trees;\ntree MAP = " + newick + "\nEnd;\n");
+        for (Path target : List.of(nwk, nex)) {
+            IllegalArgumentException e = refusedTarget(target);
+            assertRefusesNamedNode(e);
+            assertTrue(!e.getMessage().contains("  "), "blank tree name: " + e.getMessage());
+        }
+    }
+
+    /** A target tree that cannot be read, or none at all, stops TreeAnnotator with a message, not a NullPointerException later (#362). */
+    @Test
+    void unreadableTargetTreeIsReported() throws Exception {
+        Path bad = dir.resolve("bad.nwk");
+        Files.writeString(bad, "((A:1,B:1):1,(C:2;\n");
+        IllegalArgumentException e = refusedTarget(bad);
+        assertTrue(e.getMessage().startsWith("Could not read target tree " + bad), e.getMessage());
+
+        e = refusedTarget(null);
+        assertTrue(e.getMessage().startsWith("No user target tree specified"), e.getMessage());
+    }
+
+    /** A tree with an empty ID is not named in the message (#362). */
+    @Test
+    void emptyTreeIdIsNotNamed() {
+        Tree tree = new TreeParser("(((A:1,B:1):1)F:1,C:2):0.0;");
+        tree.setID("");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> TreeAnnotator.collapseSingleChildNodes(tree));
+        assertTrue(e.getMessage().startsWith("Node 'F' has a single child."), e.getMessage());
     }
 }
