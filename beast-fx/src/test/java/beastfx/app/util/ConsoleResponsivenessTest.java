@@ -51,13 +51,7 @@ public class ConsoleResponsivenessTest {
      */
     @AfterEach
     public void restoreStreams() throws Exception {
-        System.setOut(out);
-        System.setErr(err);
-        Log.err = logErr;
-        Log.warning = logWarning;
-        Log.info = logInfo;
-        Log.debug = logDebug;
-        Log.trace = logTrace;
+        putBackStreams();
         // an exception TestFX kept from this test's JavaFX thread is not re-thrown later; first,
         // since asyncFx() re-throws a kept exception before it runs anything
         WaitForAsyncUtils.clearExceptions();
@@ -65,6 +59,17 @@ public class ConsoleResponsivenessTest {
         WaitForAsyncUtils.asyncFx(stage::hide).get();
         // and any thrown while the console was hidden
         WaitForAsyncUtils.clearExceptions();
+    }
+
+    /** what is written from now on goes where it went before the console started (#363) */
+    private static void putBackStreams() {
+        System.setOut(out);
+        System.setErr(err);
+        Log.err = logErr;
+        Log.warning = logWarning;
+        Log.info = logInfo;
+        Log.debug = logDebug;
+        Log.trace = logTrace;
     }
 
     /** after the test, what is written no longer goes to the console (#363) */
@@ -99,10 +104,12 @@ public class ConsoleResponsivenessTest {
      * The console's text once it has shown all that was written to it, that is, once it stops
      * changing. latency() is not enough: the console holds its last update back until its time
      * between updates has passed, so that update is not queued on the JavaFX thread yet (#375).
+     * Call it once nothing writes to the console any more (putBackStreams()), or the text may
+     * never stop changing: on CI, errors printed by JavaFX went into the console.
      */
     private static String settledText() throws Exception {
         String text = onFx(Console.textView::getText);
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 30; i++) {
             // longer than the console's time between updates, which is 50 ms or more
             Thread.sleep(300);
             String now = onFx(Console.textView::getText);
@@ -111,7 +118,8 @@ public class ConsoleResponsivenessTest {
             }
             text = now;
         }
-        return text;
+        throw new AssertionError("the console's text was still changing after 9 s: "
+                + "is something still writing to it?");
     }
 
     /** how long the FX thread takes to run a task queued now, in ms */
@@ -165,6 +173,8 @@ public class ConsoleResponsivenessTest {
         long drain = latency();
         pinger.interrupt();
         pinger.join();
+        // stop anything else, such as errors printed by JavaFX, from going into the console
+        putBackStreams();
         String text = settledText();
         System.err.println("CONSOLE lines=" + lines + " rate=" + perSecond + "/s write=" + writeMs
                 + "ms maxLatency=" + maxLatency[0] + "ms drainAfterWrite=" + drain + "ms textLength="
