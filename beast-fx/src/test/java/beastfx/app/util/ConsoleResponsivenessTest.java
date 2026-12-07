@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.PrintStream;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterAll;
@@ -51,13 +53,7 @@ public class ConsoleResponsivenessTest {
      */
     @AfterEach
     public void restoreStreams() throws Exception {
-        System.setOut(out);
-        System.setErr(err);
-        Log.err = logErr;
-        Log.warning = logWarning;
-        Log.info = logInfo;
-        Log.debug = logDebug;
-        Log.trace = logTrace;
+        putBackStreams();
         // hide(), not close(): Console's close request handler calls System.exit. asyncFx()
         // re-throws an exception TestFX kept from the JavaFX thread, so errors in Console's
         // JavaFX code during the test are reported (#367)
@@ -79,10 +75,22 @@ public class ConsoleResponsivenessTest {
                 "the console is taller than the screen or extends past it: " + where);
     }
 
+    /** what is written from now on goes where it went before the console started (#363) */
+    private static void putBackStreams() {
+        System.setOut(out);
+        System.setErr(err);
+        Log.err = logErr;
+        Log.warning = logWarning;
+        Log.info = logInfo;
+        Log.debug = logDebug;
+        Log.trace = logTrace;
+    }
+
     /** after the test, what is written no longer goes to the console (#363) */
     @AfterAll
     public static void consoleNoLongerReceivesOutput() throws Exception {
-        int before = Console.textView.getLength();
+        // the test's last output may still be on its way to the console (#375)
+        int before = settledText().length();
         System.out.println("after the console test: System.out");
         System.err.println("after the console test: System.err");
         Log.info.println("after the console test: Log.info");
@@ -91,7 +99,41 @@ public class ConsoleResponsivenessTest {
         // longer than the console's shortest time between updates, then let any update run
         Thread.sleep(200);
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals(before, Console.textView.getLength(), "output after the test still went to the console");
+        assertEquals(before, (int) onFx(Console.textView::getLength), "output after the test still went to the console");
+    }
+
+    /**
+     * Runs task on the JavaFX thread and returns its result. The console appends a batch and
+     * trims the oldest lines in one JavaFX task, so read there the text is never between the
+     * two (#375). Not TestFX's asyncFx(), which re-throws an exception it kept from the JavaFX
+     * thread before it runs anything.
+     */
+    private static <T> T onFx(Callable<T> task) throws Exception {
+        FutureTask<T> future = new FutureTask<>(task);
+        Platform.runLater(future);
+        return future.get(120, TimeUnit.SECONDS);
+    }
+
+    /**
+     * The console's text once it has shown all that was written to it, that is, once it stops
+     * changing. latency() is not enough: the console holds its last update back until its time
+     * between updates has passed, so that update is not queued on the JavaFX thread yet (#375).
+     * Call it once nothing writes to the console any more (putBackStreams()), or the text may
+     * never stop changing: on CI, errors printed by JavaFX went into the console.
+     */
+    private static String settledText() throws Exception {
+        String text = onFx(Console.textView::getText);
+        for (int i = 0; i < 30; i++) {
+            // longer than the console's time between updates, which is 50 ms or more
+            Thread.sleep(300);
+            String now = onFx(Console.textView::getText);
+            if (now.equals(text)) {
+                return now;
+            }
+            text = now;
+        }
+        throw new AssertionError("the console's text was still changing after 9 s: "
+                + "is something still writing to it?");
     }
 
     /** how long the FX thread takes to run a task queued now, in ms */
@@ -145,12 +187,15 @@ public class ConsoleResponsivenessTest {
         long drain = latency();
         pinger.interrupt();
         pinger.join();
+        // stop anything else, such as errors printed by JavaFX, from going into the console
+        putBackStreams();
+        String text = settledText();
         System.err.println("CONSOLE lines=" + lines + " rate=" + perSecond + "/s write=" + writeMs
                 + "ms maxLatency=" + maxLatency[0] + "ms drainAfterWrite=" + drain + "ms textLength="
-                + Console.textView.getLength());
+                + text.length());
         assertTrue(maxLatency[0] < 500, "the console froze for " + maxLatency[0] + " ms");
         assertTrue(drain < 500, "the console needed " + drain + " ms to catch up");
-        int shown = Console.textView.getText().split("\n", -1).length - 1;
+        int shown = text.split("\n", -1).length - 1;
         assertTrue(shown <= Console.MAX_LINES + 200, "the console keeps " + shown + " lines");
     }
 }
