@@ -19,6 +19,8 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import beast.base.core.Log;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 /**
@@ -52,13 +54,25 @@ public class ConsoleResponsivenessTest {
     @AfterEach
     public void restoreStreams() throws Exception {
         putBackStreams();
-        // an exception TestFX kept from this test's JavaFX thread is not re-thrown later; first,
-        // since asyncFx() re-throws a kept exception before it runs anything
-        WaitForAsyncUtils.clearExceptions();
-        // hide(), not close(): Console's close request handler calls System.exit
+        // hide(), not close(): Console's close request handler calls System.exit. asyncFx()
+        // re-throws an exception TestFX kept from the JavaFX thread, so errors in Console's
+        // JavaFX code during the test are reported (#367)
         WaitForAsyncUtils.asyncFx(stage::hide).get();
-        // and any thrown while the console was hidden
-        WaitForAsyncUtils.clearExceptions();
+    }
+
+    /** the console window stays inside the part of the screen windows may use (#367) */
+    @Test
+    public void windowFitsOnTheScreen() throws Exception {
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        double[] window = WaitForAsyncUtils.asyncFx(() -> new double[] {
+                stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight()}).get();
+        String where = "window at " + window[0] + "," + window[1] + " size " + window[2] + "x" + window[3]
+                + ", screen " + screen;
+        System.err.println("CONSOLE " + where);
+        assertTrue(window[0] >= screen.getMinX() && window[0] + window[2] <= screen.getMaxX(),
+                "the console is wider than the screen or extends past it: " + where);
+        assertTrue(window[1] >= screen.getMinY() && window[1] + window[3] <= screen.getMaxY(),
+                "the console is taller than the screen or extends past it: " + where);
     }
 
     /** what is written from now on goes where it went before the console started (#363) */

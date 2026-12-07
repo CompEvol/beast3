@@ -183,6 +183,28 @@ public class Console extends javafx.application.Application {
 	    launch(Console.class, args);
 	}
 
+	/**
+	 * Keeps the shown window inside screen, the part of the screen windows may use. Its size comes
+	 * from 120 columns and a row count based on a guessed title bar, so with a wider font, or a
+	 * menu bar or task bar, it can be wider or taller than the screen. A window that extends past
+	 * a headless screen made JavaFX throw BufferOverflowException on CI (#363, #367).
+	 */
+	static void fitOnScreen(Stage stage, Rectangle2D screen) {
+		Scene scene = stage.getScene();
+		// the window's title bar and borders, known now it is shown
+		double decorationWidth = stage.getWidth() - scene.getWidth();
+		double decorationHeight = stage.getHeight() - scene.getHeight();
+		textView.setMaxSize(screen.getWidth() - decorationWidth, screen.getHeight() - decorationHeight);
+		if (stage.getWidth() > screen.getWidth()) {
+			stage.setWidth(screen.getWidth());
+		}
+		if (stage.getHeight() > screen.getHeight()) {
+			stage.setHeight(screen.getHeight());
+		}
+		stage.setX(Math.max(screen.getMinX(), Math.min(stage.getX(), screen.getMaxX() - stage.getWidth())));
+		stage.setY(Math.max(screen.getMinY(), Math.min(stage.getY(), screen.getMaxY() - stage.getHeight())));
+	}
+
 	@Override
 	public void start(Stage primaryStage) throws Exception {
 	    textView = new TextArea("   ");
@@ -198,7 +220,8 @@ public class Console extends javafx.application.Application {
 		Text t = (Text)textView.lookup(".text");
 		double lineHeight = t.getBoundsInLocal().getHeight();
 
-	    Rectangle2D screenBounds = Screen.getPrimary().getBounds();
+	    // the part of the screen windows may use: without the menu bar, dock or task bar (#367)
+	    Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
 	    // guessing that 30 is the size of the window decoration
 	    // this cannot be obtained from scene.getWindow().getHeight() or scene.getHeight() yet
 	    // because the window is not yet initialised (scene.getWindow() == null)
@@ -224,10 +247,7 @@ public class Console extends javafx.application.Application {
 		    System.exit(0);
 		});
 
-		// prevent textView to exceed display size
-	    Rectangle2D screen = Screen.getPrimary().getBounds();
-	    double d = scene.getWindow().getHeight() - scene.getHeight();
-	    textView.setMaxSize(screen.getHeight() - d, screen.getWidth());
+		fitOnScreen(primaryStage, screenBounds);
 
 		initStreams();
 		
