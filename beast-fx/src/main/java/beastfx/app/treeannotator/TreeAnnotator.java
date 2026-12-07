@@ -668,10 +668,10 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
         	} else {
         		treeSet = new FastTreeSet(inputFileName, burninPercentage);
         	}
-        } catch (Exception e) {
-        	e.printStackTrace();
-        	Log.err.println("Error Parsing Input Tree: " + e.getMessage());
-        	return;
+        } catch (IOException | IllegalArgumentException e) {
+        	// such as a missing file, or a tree that cannot be parsed or is refused (#362)
+        	e.printStackTrace(Log.debug);
+        	throw new IOException("Could not read tree file " + inputFileName + ": " + message(e), e);
         }
         
         if (!topologySettingService.getServiceName().equals(UserTargetTreeTopologyService.SERVICE_NAME)) {
@@ -759,17 +759,18 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
 //                setTreeHeightsByCA(targetTree, targetOption);
 //            }
         } catch (Exception e) {
-        	e.printStackTrace();
-            Log.err.println("Error to annotate tree: " + e.getMessage() + "\nPlease check the tree log file format.");
-            return;
+            // not a problem the user can name, so main() shows the stack trace (#362)
+            throw new RuntimeException("Could not annotate the tree: " + message(e)
+                    + "\nPlease check the tree log file format.", e);
         }
 
         progressStream.println("Writing annotated tree....");
 
 
         processMetaData(targetTree.getRoot());
+        PrintStream stream = null;
         try {
-            final PrintStream stream = outputFileName != null ?
+            stream = outputFileName != null ?
                     new PrintStream(new FileOutputStream(outputFileName)) :
                     System.out;
             targetTree.init(stream);
@@ -786,9 +787,17 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
 //            stream.println();
             targetTree.close(stream);
             stream.println();
-        } catch (Exception e) {
-            Log.err.println("Error to write annotated tree file: " + e.getMessage());
-            return;
+            // PrintStream keeps write errors to itself
+            if (stream.checkError()) {
+                throw new IOException("the file could not be written to");
+            }
+        } catch (IOException e) {
+            throw new IOException("Could not write annotated tree file "
+                    + (outputFileName != null ? outputFileName : "to standard output") + ": " + message(e), e);
+        } finally {
+            if (stream != null && stream != System.out) {
+                stream.close();
+            }
         }
 
     }
@@ -1443,6 +1452,18 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
         	return;
         }
         
+        int status = runCommandLine(args);
+        if (status != 0) {
+        	// the release launchers call main() and would otherwise exit 0 (#362)
+        	System.exit(status);
+        }
+    }
+
+    /**
+     * Runs TreeAnnotator with the command line arguments and returns the exit status:
+     * 0 on success, 1 when the input is refused or anything else goes wrong (#362).
+     */
+    public static int runCommandLine(String[] args) {
         try {
 	        TreeAnnotator annotator = new TreeAnnotator();
 	        Application app = new Application(annotator);
@@ -1451,16 +1472,28 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
 	        app.parseArgs(args, true);
 	        annotator.initAndValidate();
 	        annotator.run();
+	        return 0;
         } catch (IllegalArgumentException | IOException e) {
-        	// a problem with the input, such as a target tree that cannot be read (#362)
-        	Log.err.println("Error: " + e.getMessage());
-        	System.exit(1);
+        	// a problem with the input, such as a tree that cannot be read
+        	Log.err.println("Error: " + message(e));
+        	e.printStackTrace(Log.debug);
+        	return 1;
         } catch (OutOfMemoryError e) {
         	Log.warning("TreeAnnotator ran out of memory: " + e.getMessage());
         	Log.warning("You can subsample the tree set with LogCombiner or provide more memory to fix this.");
         	Log.warning("See https://www.beast2.org/increasing-memory-usage/ on how to provide more memory");
-        	System.exit(1);
+        	return 1;
+        } catch (Exception e) {
+        	e.printStackTrace();
+        	Log.err.println("Error: " + message(e));
+        	return 1;
         }
+    }
+
+    /** the exception's message, or the exception itself if it has none, so the user never sees "Error: null" */
+    private static String message(Throwable e) {
+        String message = e.getMessage();
+        return message == null || message.isBlank() ? e.toString() : message;
     }
 
 	@Override
@@ -1525,8 +1558,7 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
         
         int burninPercentage = burnInPercentageInput.get();
         if (burninPercentage >= 100) {
-        	Log.err.println("burnin percentage is " + burninPercentage + " but should be less than 100.");
-        	System.exit(1);
+        	throw new IllegalArgumentException("burnin percentage is " + burninPercentage + " but should be less than 100.");
         }
 
         double posteriorLimit = 0.0;
@@ -1538,8 +1570,7 @@ public class TreeAnnotator extends beast.base.inference.Runnable {
         if (hpd2DInput.get() != null) {
             hpd2D = hpd2DInput.get();
             if (hpd2D <= 0 || hpd2D >=1) {
-            	Log.err.println("hpd2D is a fraction and should be in between 0.0 and 1.0.");
-                System.exit(1);
+            	throw new IllegalArgumentException("hpd2D is a fraction and should be in between 0.0 and 1.0.");
             }
             processBivariateAttributes = true;
         }
