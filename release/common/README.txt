@@ -124,6 +124,7 @@ BEAST arguments:
     -DF as -D, but attribute-value pairs defined in file in JSON format
     -DFout BEAST XML file written when -DF option is used
     -sampleFromPrior samples from prior for MCMC analysis
+    -operatorschedule class to use as the operator schedule of the run, in place of the one in the XML
     -version_file Provide a version file containing a list of services to explicitly allow
     -packagedir Set user package directory instead of using the default
 

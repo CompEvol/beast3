@@ -81,6 +81,7 @@ public class BeastMCMC {
         boolean resume = false;
         boolean useStrictVersions = false;
         boolean sampleFromPrior = false;
+        String operatorSchedule = null;
         boolean hasDF = false;
         String outFile = null;
         Map<String, String> parserDefinitions = new HashMap<>();
@@ -162,6 +163,9 @@ public class BeastMCMC {
                     } else if (args[i].equals("-sampleFromPrior")) {
                     	sampleFromPrior = true;
                         i += 1;
+                    } else if (args[i].equals("-operatorschedule")) {
+                    	operatorSchedule = args[i + 1];
+                        i += 2;
                     }
                     if (i == old) {
                         if (i == args.length - 1) {
@@ -230,10 +234,15 @@ public class BeastMCMC {
         // parse xml
         Randomizer.setSeed(m_nSeed);
         if (beastFile.getPath().toLowerCase().endsWith(".json")) {
+            if (operatorSchedule != null) {
+                throw new IllegalArgumentException("-operatorschedule is not supported for JSON input");
+            }
             m_runnable = new JSONParser(parserDefinitions).parseFile(beastFile, sampleFromPrior);
         } else {        	
         	try {
-				m_runnable = new XMLParser(parserDefinitions, outFile, hasDF).parseFile(beastFile, sampleFromPrior);
+				XMLParser parser = new XMLParser(parserDefinitions, outFile, hasDF);
+				parser.setOperatorSchedule(operatorSchedule);
+				m_runnable = parser.parseFile(beastFile, sampleFromPrior);
 			} catch (SAXException | ParserConfigurationException e) {
 				throw new IllegalArgumentException(e);
 			}
