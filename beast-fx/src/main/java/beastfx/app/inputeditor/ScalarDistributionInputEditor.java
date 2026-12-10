@@ -136,6 +136,7 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
         	pane.getChildren().add(distrComboBox);
         }
     	pane.setPadding(new Insets(5));
+    	PriorEditorUtil.spaceRow(pane);
         if (m_beastObject != null) {
         	FXUtils.createHMCButton(pane, m_beastObject, m_input);
         }
@@ -169,7 +170,7 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
 	                    refreshPanel();
 	                }
 	            });
-	            rangeButton.setPrefWidth(InputEditor.Base.LABEL_SIZE.getWidth());
+	            rangeButton.setMinWidth(InputEditor.Base.LABEL_SIZE.getWidth());
 	            rangeButton.setTooltip(new Tooltip("Initial value of " + ((BEASTInterface)p).getID()));
 	            
 	            pane.getChildren().add(rangeButton);
@@ -488,11 +489,11 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
 	}
 
 	String paramToString(RealScalar<?> p) {
-        return "initial = " + p.get();
+        return PriorEditorUtil.initialValueText(p);
     }
 
     String paramToString(IntScalar<?> p) {
-        return "initial = " + p.get();
+        return PriorEditorUtil.initialValueText(p);
     }
 
     private void registerAsListener(Node node) {
@@ -524,7 +525,10 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
         String name = formatName(id != null ? id : m_input.getName());
         boolean b = m_bAddButtons;
         m_bAddButtons = true;
-        addInputLabel(name, m_input.getTipText());
+        addInputLabel(name, PriorEditorUtil.rowTipText(doc, m_beastObject, name));
+        if (m_input.get() instanceof List) {
+            m_inputLabel.setPrefWidth(PRIOR_LABEL_WIDTH);
+        }
         m_bAddButtons = b;
     }
 
@@ -1100,7 +1104,7 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
         comboBox.setId(text+".distr");
         // the label is the template name followed by the current parameter values;
         // the same function is used when the cell is refreshed in validateInput()
-        comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> item.toString() + getParameters()));
+        comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> PriorEditorUtil.distrLabel(item.toString() + getParameters(), m_beastObject)));
 
         String id = prior != null ? prior.getID() : null;
 
@@ -1112,9 +1116,20 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
         	id = ((BEASTInterface)prior.getInput("distr").get()).getClass().getName();
         }
         		        		// id.substring(0, id.indexOf('.'));
-        for (BeautiSubTemplate template : scalarTemplates) {
+        // Select among the offered templates: several templates can create the same class
+        // (domain variants), and a value that is not one of the items is drawn without the
+        // button cell's label and resets the prior when it is picked again. Only when the
+        // current class is not offered at all, show its template anyway.
+        for (BeautiSubTemplate template : comboBox.getItems()) {
             if (template.classInput.get() != null && template._class.getName().equals(id)) {
                 comboBox.setValue(template);
+            }
+        }
+        if (comboBox.getValue() == null) {
+            for (BeautiSubTemplate template : scalarTemplates) {
+                if (template.classInput.get() != null && template._class.getName().equals(id)) {
+                    comboBox.setValue(template);
+                }
             }
         }
         comboBox.setOnAction(e -> {

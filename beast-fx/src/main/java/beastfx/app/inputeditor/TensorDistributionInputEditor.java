@@ -14,6 +14,7 @@ import beastfx.app.util.FXUtils;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -82,7 +83,15 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         distrComboBox = createComboBox();
         if (distrComboBox != null) {
         	pane.getChildren().add(distrComboBox);
+        } else {
+        	// no distribution to choose from for this prior: show what it is built from, so
+        	// that this is visible without expanding the row
+        	innerDistrLabel = new Label(PriorEditorUtil.innerDistributionText(m_beastObject));
+        	innerDistrLabel.setTooltip(new Tooltip("Expand the row to change it"));
+        	pane.getChildren().add(innerDistrLabel);
         }
+        FXUtils.createHMCButton(pane, m_beastObject, m_input);
+        PriorEditorUtil.spaceRow(pane);
         
         
         
@@ -106,7 +115,7 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
                     refreshPanel();
                 }
             });
-            rangeButton.setPrefWidth(InputEditor.Base.LABEL_SIZE.getWidth());
+            rangeButton.setMinWidth(InputEditor.Base.LABEL_SIZE.getWidth());
             rangeButton.setTooltip(new Tooltip("Initial value of " + ((BEASTInterface)p).getID()));
             
             pane.getChildren().add(rangeButton);
@@ -223,15 +232,11 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
 	}
 
 	String paramToString(RealVector<?> p) {
-        List<Double> values = p.getElements();
-        Object [] values2 = values.toArray();
-        return "initial = " + Arrays.toString(values2);
+        return PriorEditorUtil.initialValueText(p);
     }
 
     String paramToString(IntVector<?> p) {
-        List<Integer> values = p.getElements();
-        Object [] values2 = values.toArray();
-        return "initial = " + Arrays.toString(values2);
+        return PriorEditorUtil.initialValueText(p);
     }
 
     private void registerAsListener(Node node) {
@@ -256,7 +261,10 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         String name = formatName(m_beastObject.getID());
         boolean b = m_bAddButtons;
         m_bAddButtons = true;
-        addInputLabel(name, m_input.getTipText());
+        addInputLabel(name, PriorEditorUtil.rowTipText(doc, m_beastObject, name));
+        if (m_input.get() instanceof List) {
+            m_inputLabel.setPrefWidth(PRIOR_LABEL_WIDTH);
+        }
         m_bAddButtons = b;
     }
 
@@ -299,7 +307,7 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         // the label is the template name followed by the current parameter values, whether or
         // not the panel is expanded (as for scalar priors); the same function is used when the
         // cell is refreshed in validateInput(), so both always agree
-        comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> item.toString() + getParameters()));
+        comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> PriorEditorUtil.distrLabel(item.toString() + getParameters(), m_beastObject)));
 
         String id = prior.getID();
 
@@ -389,11 +397,17 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
 	/** the "initial = ..." button, null if the parameter is neither a real nor an integer vector **/
 	private Button initialValueButton;
 
+	/** shown in place of the dropdown when there is no distribution to choose from **/
+	private Label innerDistrLabel;
+
 	@Override
 	public void validateInput() {
 		// a value in the parameter panel changed, so the parameters shown in the
 		// combo box label are out of date: re-render the cell
 		PriorEditorUtil.refreshLabel(distrComboBox);
+		if (innerDistrLabel != null) {
+			innerDistrLabel.setText(PriorEditorUtil.innerDistributionText(m_beastObject));
+		}
 		// A new prior may not allow the current initial value. Report it like other
 		// validation errors instead of leaving an invalid model silently.
 		if (!checkInitialValue()) {

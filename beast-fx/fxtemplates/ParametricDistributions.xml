@@ -385,6 +385,20 @@
 ]]>
         </subtemplate>
 
+        <!-- CountPrior: the prior on a vector of indicators (random local clock, EBSP). It is the only
+             prior offered for such a vector, so its row has a dropdown like the other prior rows. -->
+        <subtemplate id='CountPrior' class='beast.base.spec.inference.distribution.CountPrior' mainid='[top]'
+        	suppressInputs='beast.base.spec.inference.distribution.CountPrior.param'>
+            <![CDATA[
+			<distr spec="beast.base.spec.inference.distribution.CountPrior">
+	            <param spec="beast.base.spec.inference.parameter.BoolVectorParam" dimension="1" value="false"/>
+				<count spec="beast.base.spec.inference.distribution.Poisson">
+					<lambda spec="beast.base.spec.inference.parameter.RealScalarParam" domain="PositiveReal" value="0.6931471805599453" estimate="false"/>
+				</count>
+            </distr>
+]]>
+        </subtemplate>
+
         <!-- IID -->
         <subtemplate id='IID' class='beast.base.spec.inference.distribution.IID' mainid='[top]'
         	suppressInputs='beast.base.spec.inference.distribution.IID.param'

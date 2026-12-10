@@ -84,6 +84,7 @@ public class IIDInputEditor extends ScalarDistributionInputEditor {
         }
         FXUtils.createHMCButton(pane, m_beastObject, m_input);
     	pane.setPadding(new Insets(5));
+    	PriorEditorUtil.spaceRow(pane);
         getChildren().add(pane);
  
         
@@ -108,7 +109,7 @@ public class IIDInputEditor extends ScalarDistributionInputEditor {
                     refreshPanel();
                 }
             });
-            rangeButton.setPrefWidth(InputEditor.Base.LABEL_SIZE.getWidth());
+            rangeButton.setMinWidth(InputEditor.Base.LABEL_SIZE.getWidth());
             rangeButton.setTooltip(new Tooltip("Initial value of " + ((BEASTInterface)p).getID()));
             
             pane.getChildren().add(rangeButton);
@@ -223,15 +224,11 @@ public class IIDInputEditor extends ScalarDistributionInputEditor {
 	}
 
 	String paramToString(RealVector<?> p) {
-        List<Double> values = p.getElements();
-        Object [] values2 = values.toArray();
-        return "initial = " + Arrays.toString(values2);
+        return PriorEditorUtil.initialValueText(p);
     }
 
     String paramToString(IntVector<?> p) {
-        List<Integer> values = p.getElements();
-        Object [] values2 = values.toArray();
-        return "initial = " + Arrays.toString(values2);
+        return PriorEditorUtil.initialValueText(p);
     }
 
     private void registerAsListener(Node node) {
@@ -256,7 +253,10 @@ public class IIDInputEditor extends ScalarDistributionInputEditor {
         String name = formatName(m_beastObject.getID());
         boolean b = m_bAddButtons;
         m_bAddButtons = true;
-        addInputLabel(name, m_input.getTipText());
+        addInputLabel(name, PriorEditorUtil.rowTipText(doc, m_beastObject, name));
+        if (m_input.get() instanceof List) {
+            m_inputLabel.setPrefWidth(PRIOR_LABEL_WIDTH);
+        }
         m_bAddButtons = b;
     }
 
@@ -299,7 +299,7 @@ public class IIDInputEditor extends ScalarDistributionInputEditor {
         // the label is the template name followed by the current parameter values, whether or
         // not the panel is expanded (as for scalar priors); the same function is used when the
         // cell is refreshed in validateInput(), so both always agree
-        comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> item.toString() + getParameters()));
+        comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> PriorEditorUtil.distrLabel(item.toString() + getParameters(), m_beastObject)));
 
         String id = prior.getID();
 
