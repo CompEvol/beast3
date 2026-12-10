@@ -39,7 +39,7 @@
 	        beast.base.inference.MCMC.logger=Loggers,
 			beast.base.spec.evolution.sitemodel.SiteModel.mutationRate=Substitution Rate,
 			beast.base.spec.evolution.speciation.YuleModel.birthDiffRate=Birth Rate,
-			beast.base.spec.evolution.branchratemodel.UCRelaxedClockModel.clock.rate=Mean clock rate
+			beast.base.spec.evolution.branchratemodel.UCRelaxedClockModel.clock.rate=Mean clock rate,
 			beast.base.spec.evolution.branchratemodel.StrictClockModel.clock.rate=Mean clock rate,
 			beast.base.spec.evolution.branchratemodel.RandomLocalClockModel.clock.rate=Mean clock rate
 			'
@@ -66,12 +66,10 @@
 	        beast.base.spec.evolution.speciation.BirthDeathGernhard08Model.sampleProbability,
 	        beast.base.spec.evolution.speciation.BirthDeathGernhard08Model.originHeight,
 			beast.base.spec.evolution.speciation.YuleModel.treeIntervals,
-			beast.base.spec.evolution.speciation.YuleModel.useTipDates,
 			beast.base.spec.evolution.speciation.YuleModel.tree,
             beast.base.spec.evolution.speciation.YuleModel.originHeight,
 	        beast.base.evolution.tree.Tree,
 	        beast.base.evolution.tree.Tree.trait,
-	        beast.base.evolution.tree.Tree.taxa,
 	        beast.base.evolution.tree.Tree.taxonset,
 	        beast.base.evolution.tree.Tree.nodetype,
 	        beast.base.spec.evolution.tree.coalescent.RandomTree.trait,
@@ -93,17 +91,11 @@
 	        beast.base.spec.evolution.tree.ClusterTree.estimate,
 	        beast.base.spec.evolution.tree.ClusterTree.nodetype,
 	        beast.base.spec.evolution.tree.ClusterTree.distance,
-	        beast.base.spec.evolution.substitutionmodel.WAG.rates,
 	        beast.base.spec.evolution.substitutionmodel.WAG.frequencies,
-	        beast.base.spec.evolution.substitutionmodel.JTT.rates,
 	        beast.base.spec.evolution.substitutionmodel.JTT.frequencies,
-	        beast.base.spec.evolution.substitutionmodel.Blosum62.rates,
 	        beast.base.spec.evolution.substitutionmodel.Blosum62.frequencies,
-	        beast.base.spec.evolution.substitutionmodel.Dayhoff.rates,
 	        beast.base.spec.evolution.substitutionmodel.Dayhoff.frequencies,
-	        beast.base.spec.evolution.substitutionmodel.CPREV.rates,
 	        beast.base.spec.evolution.substitutionmodel.CPREV.frequencies,
-	        beast.base.spec.evolution.substitutionmodel.MTREV.rates,
 	        beast.base.spec.evolution.substitutionmodel.MTREV.frequencies,
 	        beast.base.spec.evolution.substitutionmodel.GTR.rates,
 	        beast.base.spec.evolution.substitutionmodel.JukesCantor.frequencies,
@@ -115,9 +107,8 @@
             beast.base.spec.evolution.branchratemodel.UCRelaxedClockModel.rateCategories,
 			beast.base.spec.evolution.branchratemodel.UCRelaxedClockModel.distr,
             beast.base.spec.evolution.branchratemodel.RandomLocalClockModel.tree,
-            beast.base.spec.evolution.branchratemodel.RandomLocalClockModel.meanRate,
             beast.base.spec.evolution.branchratemodel.RandomLocalClockModel.indicators,
-            beast.base.spec.evolution.operator.ScaleOperator.indicator,
+            beast.base.spec.inference.operator.ScaleOperator.indicator,
 	        beast.base.inference.Operator.weight,
             beast.base.inference.Logger.model,
             beast.base.spec.evolution.tree.coalescent.BayesianSkyline.treeIntervals,
@@ -229,7 +220,6 @@ ClusterTree/clock.rate/,
 ClusterTree/adjustTreeNodeHeights/,
 ClusterTree/clusterType/,
 '
-        buttonLabelMap='beastfx.app.beauti.BeautiInitDlg.&gt;&gt; details=Edit parameters'
     >
         <!--disableMenus='Mode'-->
 
