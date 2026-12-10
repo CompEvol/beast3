@@ -192,6 +192,7 @@ public class BeastMCMC {
         }
 
         Log.warning.println("File: " + beastFile.getName() + " seed: " + m_nSeed + " threads: " + ProgramStatus.m_nThreads);
+        Log.info.println(ProgramStatus.getEnvironmentDescription());
         if (resume) {
             Log.info.println("Resuming from file");
         }
