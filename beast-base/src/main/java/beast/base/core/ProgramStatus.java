@@ -39,4 +39,20 @@ public class ProgramStatus {
 		Utils6.saveBeautiProperty("currentDir", currentDir);
 	}
     
+
+    /**
+     * One line that says which Java and which machine is running the program: Java version, vendor and VM,
+     * operating system, number of processors and maximum heap. Written at the start of a run so that a saved
+     * screen output says what produced it. The processor model is not included: Java cannot report it portably.
+     */
+    public static String getEnvironmentDescription() {
+        final Runtime runtime = Runtime.getRuntime();
+        final long maxMemory = runtime.maxMemory();
+        return "Java: " + System.getProperty("java.version")
+                + " (" + System.getProperty("java.vendor") + ", " + System.getProperty("java.vm.name") + ")"
+                + "; OS: " + System.getProperty("os.name") + " " + System.getProperty("os.version")
+                + " (" + System.getProperty("os.arch") + ")"
+                + "; processors: " + runtime.availableProcessors()
+                + "; max memory: " + (maxMemory == Long.MAX_VALUE ? "unlimited" : (maxMemory / (1024 * 1024)) + " MB");
+    }
 }
