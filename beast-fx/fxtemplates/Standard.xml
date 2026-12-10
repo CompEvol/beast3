@@ -334,7 +334,7 @@ ClusterTree/clusterType/,
             <operator id='allTipDatesRandomWalker.t:$(n)' spec='TipDatesRandomWalker' windowSize="1" weight="0" tree="@Tree.t:$(n)"/>
 
  		    <operator id="YuleModelTreeScaler.t:$(n)" spec="beast.base.spec.evolution.operator.UpDownOperator" up="@Tree.t:$(n)" weight="4.0" scaleFactor="0.1"/>
-            <operator id='YuleModelTreeRootScaler.t:$(n)' spec='beast.base.spec.evolution.operator.ScaleTreeOperator' scaleFactor="0.5" weight="3" tree="@Tree.t:$(n)" rootOnly='true'/>
+            <operator id='YuleModelTreeRootScaler.t:$(n)' spec='beast.base.spec.evolution.operator.ScaleTreeOperator' scaleFactor="0.1" weight="3" tree="@Tree.t:$(n)" rootOnly='true'/>
             <operator id='YuleModelUniformOperator.t:$(n)' spec='kernel.BactrianNodeOperator' weight="30" tree="@Tree.t:$(n)"/>
             <operator id='YuleModelSubtreeSlide.t:$(n)' spec='kernel.BactrianSubtreeScale' weight="15" tree="@Tree.t:$(n)"/>
             <operator id='YuleModelNarrow.t:$(n)' spec='Exchange' isNarrow='true' weight="15" tree="@Tree.t:$(n)"/>
@@ -362,7 +362,7 @@ ClusterTree/clusterType/,
                 <beta spec="beast.base.spec.inference.parameter.RealScalarParam" domain="PositiveReal" value="1.0" estimate="false"/>
             </distribution>
 
-            <scale id='YuleBirthRateScaler.t:$(n)' spec='beast.base.spec.inference.operator.ScaleOperator' scaleFactor="0.75" weight="3" parameter="@birthRate.t:$(n)"/>
+            <scale id='YuleBirthRateScaler.t:$(n)' spec='beast.base.spec.inference.operator.ScaleOperator' scaleFactor="0.3" weight="3" parameter="@birthRate.t:$(n)"/>
 
 
 
@@ -397,7 +397,7 @@ ClusterTree/clusterType/,
                 <parameter idref="clockRate.c:$(n)"/>
                 <tree idref="Tree.t:$(n)"/>
 	            <operator idref="AVMNOperator.$(n)"/>
-				<operator id='strictClockUpDownOperatorX.c:$(n)' spec='beast.base.spec.evolution.operator.UpDownOperator' scaleFactor="0.75" weight="3">
+				<operator id='strictClockUpDownOperatorX.c:$(n)' spec='beast.base.spec.evolution.operator.UpDownOperator' scaleFactor="0.1" weight="3">
 					<up idref="clockRate.c:$(n)"/>
 					<down idref="Tree.t:$(n)"/>
 				</operator>
