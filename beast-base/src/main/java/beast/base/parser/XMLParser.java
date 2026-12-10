@@ -296,6 +296,61 @@ public class XMLParser {
 	}
 
 
+    /** class to use as the operator schedule of the run, in place of the one in the XML (if any) **/
+    private String operatorScheduleClass = null;
+
+    /**
+     * Name the class of the operator schedule of the first run element, overriding the XML.
+     * The operatorschedule element keeps its id; its other attributes and its children are
+     * dropped, since they belong to the class being replaced. If the run element has none,
+     * one is added. Takes effect at the next call to parseFile.
+     *
+     * @param className class name, resolved through the namespaces of the XML; null for no override
+     */
+    public void setOperatorSchedule(String className) {
+    	this.operatorScheduleClass = className;
+    }
+
+    /** name of the operatorschedule input of the run element **/
+    private final static String OPERATOR_SCHEDULE_ELEMENT = "operatorschedule";
+
+    private void overrideOperatorSchedule() throws XMLParserException {
+        final Element runElement = (Element) doc.getElementsByTagName(RUN_ELEMENT).item(0);
+        if (runElement == null) {
+            throw new XMLParserException("Cannot set the operator schedule: the XML has no run element");
+        }
+        String id = null;
+        if (runElement.hasAttribute(OPERATOR_SCHEDULE_ELEMENT)) {
+            // operatorschedule="@id": the element it refers to stays where it is, but is no longer used
+            runElement.removeAttribute(OPERATOR_SCHEDULE_ELEMENT);
+        }
+        final NodeList children = runElement.getChildNodes();
+        final List<Node> old = new ArrayList<>();
+        for (int i = 0; i < children.getLength(); i++) {
+            final Node child = children.item(i);
+            if (child.getNodeType() != Node.ELEMENT_NODE) {
+                continue;
+            }
+            final Element e = (Element) child;
+            if (e.getTagName().equals(OPERATOR_SCHEDULE_ELEMENT) || OPERATOR_SCHEDULE_ELEMENT.equals(e.getAttribute("name"))) {
+                if (id == null && e.hasAttribute("id")) {
+                    id = e.getAttribute("id");
+                }
+                old.add(e);
+            }
+        }
+        for (Node node : old) {
+            runElement.removeChild(node);
+        }
+        final Element schedule = doc.createElement(OPERATOR_SCHEDULE_ELEMENT);
+        if (id != null) {
+            schedule.setAttribute("id", id);
+        }
+        schedule.setAttribute("spec", operatorScheduleClass);
+        runElement.appendChild(schedule);
+        Log.warning.println("Operator schedule set from the command line: " + operatorScheduleClass);
+    }
+
     public Runnable parseFile(final File file) throws SAXException, IOException, ParserConfigurationException, XMLParserException {
     	return parseFile(file, false);
     }
@@ -339,6 +394,10 @@ public class XMLParser {
 		if (sampleFromPrior) {
 			Element runElement = (Element) doc.getElementsByTagName(RUN_ELEMENT).item(0);
 	        runElement.setAttribute("sampleFromPrior", "true");
+		}
+
+		if (operatorScheduleClass != null) {
+			overrideOperatorSchedule();
 		}
 
         IDMap = new HashMap<>();
