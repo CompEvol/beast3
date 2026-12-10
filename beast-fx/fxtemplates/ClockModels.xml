@@ -27,7 +27,7 @@
     	            <parameter idref="clockRate.c:$(n)"/>
         	        <tree idref="Tree.t:$(n)"/>
 	        	    <operator idref="AVMNOperator.$(n)"/>
-					<operator id='strictClockUpDownOperatorX.c:$(n)' spec='beast.base.spec.evolution.operator.UpDownOperator' scaleFactor="0.75" weight="3">
+					<operator id='strictClockUpDownOperatorX.c:$(n)' spec='beast.base.spec.evolution.operator.UpDownOperator' scaleFactor="0.1" weight="3">
 						<up idref="clockRate.c:$(n)"/>
 						<down idref="Tree.t:$(n)"/>
 					</operator>
