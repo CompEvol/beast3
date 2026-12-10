@@ -7,11 +7,15 @@ import beast.base.parser.PartitionContext;
 import beast.base.spec.Bounded;
 import beast.base.spec.domain.Int;
 import beast.base.spec.inference.distribution.TensorDistribution;
+import beast.base.spec.type.Scalar;
 import beast.base.spec.type.Tensor;
+import beast.base.spec.type.Vector;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -315,5 +319,94 @@ final class PriorEditorUtil {
 		}
 		editor.notifyValidationListeners(InputEditor.ValidationStatus.IS_INVALID);
 		return false;
+	}
+
+	/** space between the controls of a prior row, the same as FXUtils.newHBox() **/
+	static void spaceRow(Pane pane) {
+		if (pane instanceof HBox box) {
+			box.setSpacing(5);
+		}
+	}
+
+	/**
+	 * tooltip of a prior row: "Prior on <parameter id>", followed by ": " and the description the
+	 * template gives for the prior, if there is one. The name of the row is not repeated, since
+	 * the row shows it; it is the tooltip only if there is nothing else to say.
+	 **/
+	static String rowTipText(BeautiDoc doc, BEASTInterface prior, String name) {
+		String tipText = prior == null ? null : doc.tipTextMap.get(prior.getID());
+		String description = tipText == null ? "" : tipText;
+		if (prior instanceof TensorDistribution<?,?> distr
+				&& distr.paramInput.get() instanceof BEASTInterface param && param.getID() != null) {
+			String text = "Prior on " + param.getID();
+			return description.isEmpty() ? text : text + ": " + description;
+		}
+		return description.isEmpty() ? name : description;
+	}
+
+	/**
+	 * the text of the dropdown of a prior row: the name of the distribution with its parameter
+	 * values, followed by the distributions it is built from, if any, e.g. "IID Gamma[0.5,2.0]",
+	 * so that these are visible without expanding the row
+	 **/
+	static String distrLabel(String nameAndParameters, BEASTInterface prior) {
+		String inner = innerDistributionText(prior);
+		return inner.isEmpty() ? nameAndParameters : nameAndParameters + " " + inner;
+	}
+
+	/**
+	 * the distributions a prior is built from, also shown alone when the prior offers no choice of its own: the distributions
+	 * the prior is built from, with their parameter values in the format of the dropdown of a
+	 * scalar prior, e.g. "Poisson[0.5]". Empty if the prior is not built from distributions.
+	 **/
+	static String innerDistributionText(BEASTInterface prior) {
+		StringBuilder b = new StringBuilder();
+		if (prior == null) {
+			return "";
+		}
+		for (Input<?> input : prior.listInputs()) {
+			if (input.get() instanceof TensorDistribution<?,?> inner) {
+				List<String> values = new ArrayList<>();
+				for (Input<?> innerInput : inner.listInputs()) {
+					if (innerInput != inner.paramInput && innerInput.get() instanceof Scalar<?,?> scalar) {
+						values.add(String.valueOf(scalar.get()));
+					}
+				}
+				String name = inner.getClass().getSimpleName().replaceAll("([a-z])([A-Z])", "$1 $2");
+				b.append(b.length() == 0 ? "" : ", ").append(name);
+				if (!values.isEmpty()) {
+					b.append('[').append(String.join(",", values)).append(']');
+				}
+			}
+		}
+		return b.toString();
+	}
+
+	/** the number of values of a vector shown on the "initial = ..." button **/
+	static final int MAX_VALUES_ON_BUTTON = 4;
+
+	/**
+	 * @return the text of the "initial = ..." button of a prior row. Of a vector the first
+	 * MAX_VALUES_ON_BUTTON values are shown, and its dimension if it has more, e.g.
+	 * {@code initial = [0.1, 0.2, 0.3, 0.4, ...] ; dim=10}; the dialog the button opens has
+	 * them all. No bounds: see issue #230.
+	 */
+	static String initialValueText(Tensor<?,?> param) {
+		if (param instanceof Vector<?,?> vector) {
+			List<?> elements = vector.getElements();
+			StringBuilder b = new StringBuilder("initial = [");
+			for (int i = 0; i < Math.min(elements.size(), MAX_VALUES_ON_BUTTON); i++) {
+				b.append(i == 0 ? "" : ", ").append(shortValue(elements.get(i)));
+			}
+			return elements.size() <= MAX_VALUES_ON_BUTTON ? b + "]"
+					: b + ", ...] ; dim=" + elements.size();
+		}
+		return "initial = " + (param instanceof Scalar<?,?> scalar ? scalar.get() : param);
+	}
+
+	/** a value of a vector, with real numbers of many digits rounded to 2 significant digits **/
+	private static String shortValue(Object value) {
+		String str = String.valueOf(value);
+		return value instanceof Double d && str.length() > 6 ? String.format("%.2g", d) : str;
 	}
 }

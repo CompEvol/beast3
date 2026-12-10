@@ -148,8 +148,8 @@ public class TensorDistributionInputEditorTest {
 		// getParameterDomain() had no case for BoolVector, so it fell back to a domain
 		// class the compatibility check also didn't recognise, and that fell through to
 		// "don't know how to handle -- accept anything", offering every real/int-typed
-		// prior (including IID) for a Boolean vector. There is no Boolean-domain prior
-		// template registered yet, so the fix must show none, not all of them.
+		// prior (including IID) for a Boolean vector. The only prior template for a
+		// Boolean vector is Count Prior, so the fix must show that one, not all of them.
 		BoolVectorParam flags = new BoolVectorParam(new boolean[] {true, false});
 		flags.setID("flags.s:anolis");
 
@@ -164,8 +164,8 @@ public class TensorDistributionInputEditorTest {
 
 		Set<String> distrNames = distrNamesOfferedFor(iid, flags, bernoulli);
 
-		assertTrue(distrNames.isEmpty(),
-				"no prior template declares a Boolean domain yet, so none should be offered for a Boolean vector: " + distrNames);
+		assertEquals(Set.of("Count Prior"), distrNames,
+				"only the prior template for a Boolean vector should be offered for a Boolean vector");
 	}
 
 
