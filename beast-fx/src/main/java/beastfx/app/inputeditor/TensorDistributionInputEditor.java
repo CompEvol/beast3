@@ -86,9 +86,13 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         } else {
         	// no distribution to choose from for this prior: show what it is built from, so
         	// that this is visible without expanding the row
-        	innerDistrLabel = new Label(PriorEditorUtil.innerDistributionText(m_beastObject));
-        	innerDistrLabel.setTooltip(new Tooltip("Expand the row to change it"));
-        	pane.getChildren().add(innerDistrLabel);
+        	// (a prior that is not built from distributions gets no label)
+        	String inner = PriorEditorUtil.innerDistributionText(m_beastObject);
+        	if (!inner.isEmpty()) {
+        		innerDistrLabel = new Label(inner);
+        		innerDistrLabel.setTooltip(new Tooltip("Expand the row to change it"));
+        		pane.getChildren().add(innerDistrLabel);
+        	}
         }
         FXUtils.createHMCButton(pane, m_beastObject, m_input);
         PriorEditorUtil.spaceRow(pane);
@@ -261,7 +265,7 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         String name = formatName(m_beastObject.getID());
         boolean b = m_bAddButtons;
         m_bAddButtons = true;
-        addInputLabel(name, PriorEditorUtil.rowTipText(doc, m_beastObject, name));
+        addInputLabel(name, PriorEditorUtil.labelTipText(getDoc(), m_input, m_beastObject, name));
         if (m_input.get() instanceof List) {
             m_inputLabel.setPrefWidth(PRIOR_LABEL_WIDTH);
         }

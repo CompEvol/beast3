@@ -253,7 +253,7 @@ public class IIDInputEditor extends ScalarDistributionInputEditor {
         String name = formatName(m_beastObject.getID());
         boolean b = m_bAddButtons;
         m_bAddButtons = true;
-        addInputLabel(name, PriorEditorUtil.rowTipText(doc, m_beastObject, name));
+        addInputLabel(name, PriorEditorUtil.labelTipText(getDoc(), m_input, m_beastObject, name));
         if (m_input.get() instanceof List) {
             m_inputLabel.setPrefWidth(PRIOR_LABEL_WIDTH);
         }

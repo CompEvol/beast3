@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -334,7 +335,8 @@ final class PriorEditorUtil {
 	 * the row shows it; it is the tooltip only if there is nothing else to say.
 	 **/
 	static String rowTipText(BeautiDoc doc, BEASTInterface prior, String name) {
-		String tipText = prior == null ? null : doc.tipTextMap.get(prior.getID());
+		// an editor has no document before it is attached to a panel
+		String tipText = prior == null || doc == null ? null : doc.tipTextMap.get(prior.getID());
 		String description = tipText == null ? "" : tipText;
 		if (prior instanceof TensorDistribution<?,?> distr
 				&& distr.paramInput.get() instanceof BEASTInterface param && param.getID() != null) {
@@ -345,19 +347,30 @@ final class PriorEditorUtil {
 	}
 
 	/**
+	 * tooltip of the label of a prior editor: that of the row ({@link #rowTipText}) if the editor
+	 * is a row of a list of priors, as on the Priors tab. Otherwise the editor is for an input of
+	 * another object, e.g. the distribution inside a prior in an expanded row, and the tooltip is
+	 * the description of that input.
+	 **/
+	static String labelTipText(BeautiDoc doc, Input<?> input, BEASTInterface prior, String name) {
+		return input.get() instanceof List ? rowTipText(doc, prior, name) : input.getTipText();
+	}
+
+	/**
 	 * the text of the dropdown of a prior row: the name of the distribution with its parameter
-	 * values, followed by the distributions it is built from, if any, e.g. "IID Gamma[0.5,2.0]",
+	 * values, followed by the distributions it is built from, if any, e.g. "IID: Gamma[0.5,2.0]",
 	 * so that these are visible without expanding the row
 	 **/
 	static String distrLabel(String nameAndParameters, BEASTInterface prior) {
 		String inner = innerDistributionText(prior);
-		return inner.isEmpty() ? nameAndParameters : nameAndParameters + " " + inner;
+		return inner.isEmpty() ? nameAndParameters : nameAndParameters + ": " + inner;
 	}
 
 	/**
-	 * the distributions a prior is built from, also shown alone when the prior offers no choice of its own: the distributions
-	 * the prior is built from, with their parameter values in the format of the dropdown of a
-	 * scalar prior, e.g. "Poisson[0.5]". Empty if the prior is not built from distributions.
+	 * the distributions a prior is built from, with their parameter values in the format of the
+	 * dropdown of a scalar prior, e.g. "Poisson[0.5]"; empty if the prior is not built from
+	 * distributions. Shown after the name of the prior in its dropdown, or alone when the prior
+	 * has no dropdown.
 	 **/
 	static String innerDistributionText(BEASTInterface prior) {
 		StringBuilder b = new StringBuilder();
@@ -389,14 +402,22 @@ final class PriorEditorUtil {
 	 * @return the text of the "initial = ..." button of a prior row. Of a vector the first
 	 * MAX_VALUES_ON_BUTTON values are shown, and its dimension if it has more, e.g.
 	 * {@code initial = [0.1, 0.2, 0.3, 0.4, ...] ; dim=10}; the dialog the button opens has
-	 * them all. No bounds: see issue #230.
+	 * them all. Real values with many digits are shortened ({@link #shortValue}), unless the
+	 * vector is not valid: the digits that were cut off may be the reason, e.g. in a simplex
+	 * that does not sum to 1. No bounds: see issue #230.
 	 */
 	static String initialValueText(Tensor<?,?> param) {
 		if (param instanceof Vector<?,?> vector) {
+			boolean shorten;
+			try {
+				shorten = param.isValid();
+			} catch (RuntimeException e) {
+				shorten = false;
+			}
 			List<?> elements = vector.getElements();
 			StringBuilder b = new StringBuilder("initial = [");
 			for (int i = 0; i < Math.min(elements.size(), MAX_VALUES_ON_BUTTON); i++) {
-				b.append(i == 0 ? "" : ", ").append(shortValue(elements.get(i)));
+				b.append(i == 0 ? "" : ", ").append(shorten ? shortValue(elements.get(i)) : String.valueOf(elements.get(i)));
 			}
 			return elements.size() <= MAX_VALUES_ON_BUTTON ? b + "]"
 					: b + ", ...] ; dim=" + elements.size();
@@ -404,9 +425,23 @@ final class PriorEditorUtil {
 		return "initial = " + (param instanceof Scalar<?,?> scalar ? scalar.get() : param);
 	}
 
-	/** a value of a vector, with real numbers of many digits rounded to 2 significant digits **/
-	private static String shortValue(Object value) {
+	/**
+	 * a value of a vector. A real number that takes more than 6 characters is rounded to 2
+	 * significant digits, but never to fewer digits than its integer part has, and written
+	 * without exponent, e.g. 0.12, 0.033, 380, 123457. Only numbers below 0.001 or from a million
+	 * up are written with an exponent, e.g. 1.2e-05. Always with a decimal point, whatever the
+	 * locale of the computer, since a decimal comma would read as a separator of values.
+	 **/
+	static String shortValue(Object value) {
 		String str = String.valueOf(value);
-		return value instanceof Double d && str.length() > 6 ? String.format("%.2g", d) : str;
+		if (!(value instanceof Double d) || str.length() <= 6 || d.isNaN() || d.isInfinite()) {
+			return str;
+		}
+		double abs = Math.abs(d);
+		if (abs < 1e-3 || abs >= 1e6) {
+			return String.format(Locale.ROOT, "%.1e", d);
+		}
+		int decimals = Math.max(0, 1 - (int) Math.floor(Math.log10(abs)));
+		return String.format(Locale.ROOT, "%." + decimals + "f", d);
 	}
 }

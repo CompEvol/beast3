@@ -366,6 +366,38 @@ public class PriorReplacementTest {
 
 
 	/**
+	 * The dropdown of an IID row shows the distribution inside it with its parameter values,
+	 * e.g. "IID: Normal[0.0,1.0]". Editing a parameter of that inner distribution in the
+	 * expanded panel, one level below the row, must update the text.
+	 */
+	@Test
+	public void testIIDLabelFollowsInnerParameterEdit() throws Exception {
+		AtomicReference<Throwable> error = new AtomicReference<>();
+		AtomicReference<String> before = new AtomicReference<>();
+		AtomicReference<String> after = new AtomicReference<>();
+		runOnFXThread(() -> {
+			IIDFixture f = new IIDFixture();
+			InputEditor editor = f.expandedEditor();
+			ComboBox<BeautiSubTemplate> comboBox = findComboBoxOffering(editor.getComponent(), "IID");
+			assertNotNull(comboBox, "no combo box offering IID");
+			before.set(comboBox.getButtonCell().getText());
+
+			TextField mean = findTextField(editor.getComponent(), "mean");
+			assertNotNull(mean, "no text field for the mean of the Normal inside the IID");
+			// typing a value is processed when the key is released
+			mean.setText("3.0");
+			mean.getOnKeyReleased().handle(new KeyEvent(KeyEvent.KEY_RELEASED, "0", "0", KeyCode.DIGIT0,
+					false, false, false, false));
+			after.set(comboBox.getButtonCell().getText());
+		}, error);
+		rethrow(error);
+
+		assertTrue(before.get().contains("Normal[0.0,1.0]"), "before the edit: " + before.get());
+		assertTrue(after.get().contains("Normal[3.0,1.0]"), "after the edit: " + after.get());
+	}
+
+
+	/**
 	 * The label of a vector prior shows its parameter values whether expanded or collapsed,
 	 * and follows an edit of alpha, e.g. for the Dirichlet prior on the nucleotide frequencies.
 	 */

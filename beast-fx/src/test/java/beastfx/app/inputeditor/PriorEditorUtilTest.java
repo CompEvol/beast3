@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +19,7 @@ import beast.base.spec.domain.PositiveReal;
 import beast.base.spec.domain.Real;
 import beast.base.spec.domain.UnitInterval;
 import beast.base.spec.inference.distribution.Geometric;
+import beast.base.spec.inference.distribution.IID;
 import beast.base.spec.inference.distribution.Normal;
 import beast.base.spec.inference.distribution.OffsetInt;
 import beast.base.spec.inference.distribution.Poisson;
@@ -30,7 +32,9 @@ import beast.base.spec.inference.parameter.RealVectorParam;
 
 /**
  * Tests for {@link PriorEditorUtil#valueToString}, which gives the value of a parameter in the
- * invalid initial value message, and {@link PriorEditorUtil#supportOutsideDomainMessage}. It is
+ * invalid initial value message, {@link PriorEditorUtil#supportOutsideDomainMessage}, and the
+ * texts of a prior row: {@link PriorEditorUtil#initialValueText},
+ * {@link PriorEditorUtil#rowTipText} and {@link PriorEditorUtil#innerDistributionText}. It is
  * in this package because the methods are package private.
  */
 public class PriorEditorUtilTest {
@@ -71,6 +75,76 @@ public class PriorEditorUtilTest {
 		RealScalarParam<Real> mu = new RealScalarParam<>(5.0, Real.INSTANCE);
 		mu.setID("mu");
 		assertEquals("mu: 5.0", PriorEditorUtil.valueToString(mu, 1));
+	}
+
+	/** the "initial = [...]" button separates values by commas, so it must not use a decimal comma **/
+	@Test
+	void initialValueTextDoesNotDependOnLocale() {
+		Locale saved = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.GERMANY);
+			RealVectorParam<Real> p = new RealVectorParam<>(new double[]{0.123456, 0.354321}, Real.INSTANCE);
+			assertEquals("initial = [0.12, 0.35]", PriorEditorUtil.initialValueText(p));
+		} finally {
+			Locale.setDefault(saved);
+		}
+	}
+
+	@Test
+	void initialValueTextShortensLongVector() {
+		double[] values = new double[10];
+		Arrays.fill(values, 1.0);
+		RealVectorParam<Real> p = new RealVectorParam<>(values, Real.INSTANCE);
+		assertEquals("initial = [1.0, 1.0, 1.0, 1.0, ...] ; dim=10", PriorEditorUtil.initialValueText(p));
+	}
+
+	/** values of ordinary size are written without exponent, and keep their integer part **/
+	@Test
+	void initialValueTextHasNoExponentForOrdinaryValues() {
+		RealVectorParam<Real> p = new RealVectorParam<>(new double[]{380.1234, 123456.5, 0.0333333}, Real.INSTANCE);
+		assertEquals("initial = [380, 123457, 0.033]", PriorEditorUtil.initialValueText(p));
+	}
+
+	/** a Normal prior on a parameter with ID "kappa.s:test" **/
+	private static Normal normalPriorOnKappa() {
+		RealScalarParam<Real> kappa = new RealScalarParam<>(2.0, Real.INSTANCE);
+		kappa.setID("kappa.s:test");
+		Normal normal = new Normal();
+		normal.initByName("param", kappa,
+				"mean", new RealScalarParam<>(0.0, Real.INSTANCE),
+				"sigma", new RealScalarParam<>(1.0, PositiveReal.INSTANCE));
+		normal.setID("KappaPrior.s:test");
+		return normal;
+	}
+
+	/** an editor has no document before it is attached to a panel **/
+	@Test
+	void rowTipTextWithoutDoc() {
+		assertEquals("Prior on kappa.s:test", PriorEditorUtil.rowTipText(null, normalPriorOnKappa(), "kappa"));
+	}
+
+	@Test
+	void rowTipTextAddsTemplateDescription() {
+		Normal normalPrior = normalPriorOnKappa();
+		BeautiDoc doc = new BeautiDoc();
+		doc.tipTextMap.put(normalPrior.getID(), "transition/transversion ratio");
+		assertEquals("Prior on kappa.s:test: transition/transversion ratio",
+				PriorEditorUtil.rowTipText(doc, normalPrior, "kappa"));
+	}
+
+	/** IID with Normal(0, 1) inside, as in PriorReplacementTest.IIDFixture **/
+	@Test
+	void innerDistributionTextOfIID() {
+		RealVectorParam<Real> rates = new RealVectorParam<>(new double[]{0.5, 0.5}, Real.INSTANCE);
+		Normal normal = new Normal();
+		normal.initByName(
+				"mean", new RealScalarParam<>(0.0, Real.INSTANCE),
+				"sigma", new RealScalarParam<>(1.0, PositiveReal.INSTANCE));
+		IID<?,?,?> iid = new IID<>();
+		iid.initByName("param", rates, "distr", normal);
+		assertEquals("Normal[0.0,1.0]", PriorEditorUtil.innerDistributionText(iid));
+		// in the dropdown of the row it follows the name of the prior
+		assertEquals("IID: Normal[0.0,1.0]", PriorEditorUtil.distrLabel("IID", iid));
 	}
 
 	/**
