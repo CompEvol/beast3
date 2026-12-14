@@ -119,7 +119,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
         BEAUtiIntances++;
     }
 
-    void setTitle() {
+    public void setTitle() {
         ((Stage)getScene().getWindow()).setTitle(title());
     }
 

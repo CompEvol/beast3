@@ -1349,6 +1349,14 @@ public class AlignmentListInputEditor extends ListInputEditor {
 			}
 		}
 		MRCAPriorInputEditor.customConnector(doc);
+		if (doc.partitionNames.size() == 0) {
+			// the last partition is gone, so the document is empty (NO_DOCUMENT): forget its file,
+			// so the next Save asks for a file name instead of overwriting the old analysis (#384)
+			doc.setFileName("");
+			if (doc.beauti != null) {
+				doc.beauti.setTitle();
+			}
+		}
 		refreshPanel();
 	} // delItem
 
