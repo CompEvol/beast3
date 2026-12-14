@@ -161,6 +161,15 @@ jobs:
           java-version: '25'
           java-package: jre+fx
 
+      # assemble-bundle.sh extracts the examples with unzip, which Git Bash on the
+      # windows-latest image no longer provides (image 20261207.335.1, #393).
+      # Chocolatey's shim folder is on the PATH, so Git Bash finds it there.
+      - name: Install unzip
+        shell: bash
+        run: |
+          choco install unzip --no-progress -y
+          unzip -v | head -n 1
+
       - name: Assemble Windows x86_64 bundle
         shell: bash
         run: |
