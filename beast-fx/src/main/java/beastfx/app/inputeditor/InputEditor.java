@@ -115,6 +115,8 @@ public abstract class Base extends Pane implements InputEditor {
 
     protected Label m_inputLabel;
     protected static Dimension2D LABEL_SIZE = new Dimension2D(200, 20);
+    /** width of the name column on the Priors tab: wider than LABEL_SIZE, since the names are IDs **/
+    protected static double PRIOR_LABEL_WIDTH = 300;
     protected static Dimension2D PREFERRED_SIZE = new Dimension2D(100, 25);
     protected static Dimension2D MAX_SIZE = new Dimension2D(1024, 25);
 

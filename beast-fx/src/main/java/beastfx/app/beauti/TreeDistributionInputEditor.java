@@ -59,8 +59,8 @@ public class TreeDistributionInputEditor extends InputEditor.Base {
             text += distr.treeIntervalsInput.get().treeInput.get().getID();
         }
         Label label = new Label(text);
-        label.setMinSize(LABEL_SIZE.getWidth(), LABEL_SIZE.getHeight());
-        label.setPrefSize(LABEL_SIZE.getWidth(), LABEL_SIZE.getHeight());
+        label.setMinSize(PRIOR_LABEL_WIDTH, LABEL_SIZE.getHeight());
+        label.setPrefSize(PRIOR_LABEL_WIDTH, LABEL_SIZE.getHeight());
         itemBox.getChildren().add(label);
 
         List<BeautiSubTemplate> availableBEASTObjects = doc.getInputEditorFactory().getAvailableTemplates(m_input, m_beastObject,
