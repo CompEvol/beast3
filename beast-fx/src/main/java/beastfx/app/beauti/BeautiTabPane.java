@@ -1190,6 +1190,7 @@ public class BeautiTabPane extends beastfx.app.inputeditor.BeautiTabPane impleme
                 + "-xml [beast file] : BEAST " + BEASTVersion2.INSTANCE.getMajorVersion() + " XML file to be loaded\n"
                 + "-exitaction [writexml|usetemplate|usexml] : what to do after processing arguments\n"
                 + "-out [output file name] : file to be written\n"
+                + "-script [script file] : apply the commands of a script (or of the block 'begin beauti; ... end;' of a NEXUS file) without showing BEAUti, and exit\n"
                 + "-capture : captures stdout and stderr and make them available under Help/Messages menu\n"
                 + "-v, -version : print version\n"
                 + "-h, -help : print this help message\n";
