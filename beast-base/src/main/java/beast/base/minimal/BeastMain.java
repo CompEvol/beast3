@@ -106,6 +106,7 @@ public class BeastMain {
                         new Arguments.StringOption("DF", "DEFINITIONFILE", "as -D, but attribute-value pairs defined in file in JSON format").allowMultipleUse(),
                         new Arguments.StringOption("DFout", "DEFINITIONRESULTFILE", "BEAST XML file written when -DF option is used"),
                         new Arguments.Option("sampleFromPrior", "samples from prior for MCMC analysis (by adding sampleFromPrior=\"true\" in the first run element)"),
+                        new Arguments.StringOption("operatorschedule", "CLASS", "class to use as the operator schedule of the run, in place of the one in the XML"),
                         new Arguments.StringOption("version_file", "VERSIONFILE" ,"Provide a version file containing a list of services to explicitly allow. (Useful for package development.)").allowMultipleUse(),
                         new Arguments.StringOption("packagedir", "PACKAGEDIR" ,"Set user package directory instead of using the default"),
                 });
@@ -286,6 +287,11 @@ public class BeastMain {
         
         if (arguments.hasOption("sampleFromPrior")) {
         	MCMCargs.add("-sampleFromPrior");
+        }
+
+        if (arguments.hasOption("operatorschedule")) {
+        	MCMCargs.add("-operatorschedule");
+        	MCMCargs.add(arguments.getStringOption("operatorschedule"));
         }
         
         if (arguments.hasOption("D")) {
