@@ -1,10 +1,28 @@
                     BEAST v2.8.0 2026
                  Beast 2 development team 2011-2026
 Version History
-Last updated: November 2026
+Last updated: December 2026
 
 All issues can be viewed at https://github.com/CompEvol/beast3/issues
 ================================================================================
+Version 2.8.0-rc5 December 2026
+	o Apps show the BEAST.base version, not the launcher's; BEAUti's title is now "BEAUti v2.8.x: …" instead of "BEAUti 3: …" #357
+	o BEAUti Priors tab: fix row spacing, cut-off names, tooltips, initial-value button, collapsed rows and missing help button #382 #383
+	o BEAUti forgets the file name when the last partition is deleted #384
+	o BEAUti templates: starting scaleFactor values on the scale of the typed operators #390
+	o BEAUti: use templates only of packages that are loaded #343
+	o BEAUti: filter MRCA and count prior distributions by domain; CountPrior rejects a count below zero #346 #347 #360
+	o BEAUti: name only the prior whose bound a rejected value breaks #332
+	o Standard template edits; JC resolved from spec, not the legacy class #378 #380
+	o Write the Java version and machine to standard output at the start of a run #388
+	o TreeAnnotator: collapse a -target tree's single-child nodes; every command-line error exits 1, also through the launchers #333 #362
+	o Logger: a new chain no longer takes the sample offset of an earlier resumed chain #370
+	o Bernoulli, ScalarDistribution: throw UnsupportedOperationException for "no bound" #366
+	o Console: keep the window responsive with a long screen log and inside the screen #342 #367
+	o LogCombiner: text fits in the window
+	o Windows release: densitree.exe, no packagemanager.exe or loganalyser.exe, only beast.exe starts with -window, to match Mac #339 #340 #354
+	o Release Bundles: install unzip in the Windows job #393
+
 Version 2.8.0-rc4 November 2026
 	o Package manager: decide which copy of the core and of each package to load, and which versions to install, in one planner that compares versions at start-up, replacing load-order decisions #298 #315
 	o Bundle the Maven resolver on the classpath so Maven packages install and load in the release; release scripts check that version.xml and the pom version agree #297 #308
