@@ -86,8 +86,8 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         } else {
         	// no distribution to choose from for this prior: show what it is and what it is
         	// built from, so that this is visible without expanding the row
-        	innerDistrLabel = PriorEditorUtil.createPriorLabel(m_beastObject);
-        	pane.getChildren().add(innerDistrLabel);
+        	priorLabel = PriorEditorUtil.createPriorLabel(m_beastObject);
+        	pane.getChildren().add(priorLabel);
         }
         FXUtils.createHMCButton(pane, m_beastObject, m_input);
         PriorEditorUtil.spaceRow(pane);
@@ -399,15 +399,15 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
 	private Button initialValueButton;
 
 	/** shown in place of the dropdown when there is no distribution to choose from **/
-	private Label innerDistrLabel;
+	private Label priorLabel;
 
 	@Override
 	public void validateInput() {
 		// a value in the parameter panel changed, so the parameters shown in the
 		// combo box label are out of date: re-render the cell
 		PriorEditorUtil.refreshLabel(distrComboBox);
-		if (innerDistrLabel != null) {
-			innerDistrLabel.setText(PriorEditorUtil.priorText(m_beastObject));
+		if (priorLabel != null) {
+			priorLabel.setText(PriorEditorUtil.priorText(m_beastObject));
 		}
 		// A new prior may not allow the current initial value. Report it like other
 		// validation errors instead of leaving an invalid model silently.
