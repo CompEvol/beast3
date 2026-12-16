@@ -3,6 +3,7 @@ package beastfx.app.inputeditor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
@@ -130,6 +131,55 @@ public class PriorEditorUtilTest {
 		doc.tipTextMap.put(normalPrior.getID(), "transition/transversion ratio");
 		assertEquals("Prior on kappa.s:test: transition/transversion ratio",
 				PriorEditorUtil.rowTipText(doc, normalPrior, "kappa"));
+	}
+
+	/** an IID that no template creates, like BDMM-Prime's ZeroExcludingRealIID **/
+	@SuppressWarnings("rawtypes")
+	static class ZeroSkippingIID extends IID {
+	}
+
+	/** IID(Normal(0, 1)) on a 2-dimensional real vector **/
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	private static IID normalIID(IID iid) {
+		Normal normal = new Normal();
+		normal.initByName(
+				"mean", new RealScalarParam<>(0.0, Real.INSTANCE),
+				"sigma", new RealScalarParam<>(1.0, PositiveReal.INSTANCE));
+		iid.initByName("param", new RealVectorParam<>(new double[]{0.5, 0.5}, Real.INSTANCE), "distr", normal);
+		return iid;
+	}
+
+	/** a row without a dropdown names its prior by its class, followed by what it is built from **/
+	@Test
+	void priorTextNamesThePriorAndWhatIsInside() {
+		// not built from distributions: the name only
+		assertEquals("Normal", PriorEditorUtil.priorText(normalPriorOnKappa()));
+		assertEquals("IID: Normal[0.0,1.0]", PriorEditorUtil.priorText(normalIID(new IID<>())));
+		// words are separated, capitals at the end are kept together
+		assertEquals("Zero Skipping IID: Normal[0.0,1.0]", PriorEditorUtil.priorText(normalIID(new ZeroSkippingIID())));
+		assertEquals("", PriorEditorUtil.priorText(null));
+	}
+
+	private static BeautiSubTemplate templateFor(Class<?> c) {
+		BeautiSubTemplate template = new BeautiSubTemplate();
+		template.classInput.setValue(c.getName(), template);
+		template._class = c;
+		return template;
+	}
+
+	/** a template for a superclass does not create the class, so it is not a match **/
+	@Test
+	void templateOfMatchesTheExactClassOnly() {
+		BeautiSubTemplate forNormal = templateFor(Normal.class);
+		BeautiSubTemplate forIID = templateFor(IID.class);
+		List<BeautiSubTemplate> templates = List.of(forNormal, forIID);
+
+		assertSame(forIID, PriorEditorUtil.templateOf(new IID<>(), templates));
+		assertSame(forNormal, PriorEditorUtil.templateOf(new Normal(), templates));
+		assertNull(PriorEditorUtil.templateOf(new ZeroSkippingIID(), templates), "a subclass of a templated class");
+		assertNull(PriorEditorUtil.templateOf(new Poisson(), templates), "a class without a template");
+		assertNull(PriorEditorUtil.templateOf(null, templates));
+		assertNull(PriorEditorUtil.templateOf(new IID<>(), null));
 	}
 
 	/** IID with Normal(0, 1) inside, as in PriorReplacementTest.IIDFixture **/

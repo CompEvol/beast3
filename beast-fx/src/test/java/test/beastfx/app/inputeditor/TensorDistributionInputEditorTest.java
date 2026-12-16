@@ -3,15 +3,19 @@ package test.beastfx.app.inputeditor;
 
 import beast.base.core.BEASTInterface;
 import beast.base.core.Input;
+import beast.base.inference.CompoundDistribution;
 import beast.base.inference.Distribution;
 import beast.base.spec.domain.*;
 import beast.base.spec.inference.distribution.*;
 import beast.base.spec.inference.parameter.*;
+import beast.pkgmgmt.BEASTClassLoader;
 import beastfx.app.inputeditor.*;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +31,9 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.UnaryOperator;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -71,6 +78,12 @@ public class TensorDistributionInputEditorTest {
 				field.setAccessible(true);
 				field.set(null, null);
 			}
+		}
+		// the scalar editor's cache serves the inner distribution of an expanded IID row
+		for (String name : new String[] {"scalarTemplates", "templateInstances", "templateDomains"}) {
+			Field field = ScalarDistributionInputEditor.class.getDeclaredField(name);
+			field.setAccessible(true);
+			field.set(null, null);
 		}
 	}
 
@@ -261,6 +274,339 @@ public class TensorDistributionInputEditorTest {
 		assertEquals(2, indsSum.get(), "IntSum should count the 2 true indicators");
 		assertTrue(Double.isFinite(poisson.calculateLogP()),
 				"Poisson.calculateLogP() should compute a finite logP directly from IntSum, with no Prior wrapper");
+	}
+
+
+	/** a vector prior on a Simplex that no template creates, as a package may wire up in its own template **/
+	public static class SimplexPriorWithoutTemplate extends Dirichlet {
+	}
+
+	/** an IID that no template creates, like BDMM-Prime's ZeroExcludingRealIID **/
+	@SuppressWarnings("rawtypes")
+	public static class ZeroSkippingIID extends IID {
+	}
+
+	private static final String SIMPLEX_PRIOR_LABEL = "Simplex Prior Without Template";
+	private static final String ZERO_SKIPPING_LABEL = "Zero Skipping IID: Normal[0.0,1.0]";
+
+
+	@Test
+	public void vectorPriorWithoutTemplateShowsLabelInsteadOfPicker() throws Exception {
+		// A package can put a vector prior of its own class on a parameter in its template
+		// (e.g. ORC's BranchRatePrior on the branch rates) without registering a template that
+		// creates that class. Its row used to get a blank "distr" combo box offering the
+		// templates that fit the domain: choosing one replaced the package's prior, with no
+		// way to choose it again. Such a row now has no combo box and says what the prior is.
+		Row row = rowsFor(null, List.of(simplexPriorWithoutTemplate("freqs.s:anolis"))).get(0);
+
+		assertFalse(row.hasPicker(), "a prior no template creates must not be swappable: " + row);
+		assertTrue(row.labels().contains(SIMPLEX_PRIOR_LABEL), "the row should name its prior: " + row);
+	}
+
+
+	@Test
+	public void iidSubclassWithoutTemplateShowsLabelInsteadOfPicker() throws Exception {
+		// The same for a subclass of IID, which IIDInputEditor handles: the IID template
+		// creates a plain IID, not the subclass, so choosing "IID" would lose what the
+		// subclass adds.
+		Row row = rowsFor(null, List.of(zeroSkippingIID("rates.s:anolis"))).get(0);
+
+		assertFalse(row.hasPicker(), "an IID subclass no template creates must not be swappable: " + row);
+		assertTrue(row.labels().contains(ZERO_SKIPPING_LABEL), "the row should name its prior and what is inside: " + row);
+	}
+
+
+	@Test
+	public void iidSubclassWithoutTemplateKeepsInnerPickerWhenExpanded() throws Exception {
+		// Only the prior itself cannot be swapped: the distribution inside it can still be
+		// changed in the expanded row.
+		AtomicReference<Throwable> error = new AtomicReference<>();
+		List<List<String>> pickers = new ArrayList<>();
+		runOnFXThread(() -> {
+			BeautiDoc doc = new BeautiDoc();
+			doc.loadTemplate(doc.processTemplate(BeautiConfig.TEMPLATE_DIR + "/Standard.xml"));
+			IID<?,?,?> iid = zeroSkippingIID("rates.s:anolis");
+			CompoundDistribution prior = new CompoundDistribution();
+			prior.initByName("distribution", iid);
+			prior.setID("prior");
+			doc.registerPlugin((BEASTInterface) iid.paramInput.get());
+			doc.registerPlugin((BEASTInterface) iid.distInput.get());
+			doc.registerPlugin(iid);
+			doc.registerPlugin(prior);
+
+			// the priors list, expanded as in the Priors panel
+			InputEditor editor = doc.getInputEditorFactory().createInputEditor(
+					(Input<?>) prior.pDistributions, (BEASTInterface) prior, true,
+					InputEditor.ExpandOption.TRUE, InputEditor.ButtonStatus.ALL, null, doc);
+			Parent root = editor.getComponent();
+			new Scene(root);
+			root.applyCss();
+			root.layout();
+			collectPickers(root, pickers);
+		}, error);
+		rethrow(error);
+
+		// the parameter is positive, so the distributions offered are those for a positive value
+		assertTrue(pickers.stream().anyMatch(ids -> ids.contains("LogNormal")),
+				"the distribution inside the IID should still be selectable: " + pickers);
+		assertTrue(pickers.stream().noneMatch(ids -> ids.stream().anyMatch(id -> id.startsWith("IID"))),
+				"the IID itself must not be swappable: " + pickers);
+	}
+
+
+	@Test
+	public void iidRowSelectsTheTemplateForItsDomain() throws Exception {
+		// Several templates create an IID, one per domain. The row must keep its combo box
+		// and show the one offered for its domain as the current choice, not a blank.
+		RealVectorParam<PositiveReal> rates = new RealVectorParam<>(new double[] {0.5, 0.5}, PositiveReal.INSTANCE);
+
+		Row row = rowsFor(null, List.of(iidOn(rates, "rates.s:anolis"))).get(0);
+
+		assertTrue(row.hasPicker(), "an IID row should have a picker: " + row);
+		assertEquals("IID.nonNegative", row.selected(), "the IID template for a non-negative vector should be selected");
+	}
+
+
+	@Test
+	public void dirichletRowSelectsDirichlet() throws Exception {
+		Row row = rowsFor(null, List.of(dirichletOn("freqs.s:anolis", new Dirichlet()))).get(0);
+
+		assertTrue(row.hasPicker(), "a Dirichlet row should have a picker: " + row);
+		assertEquals("Dirichlet", row.selected());
+	}
+
+
+	@Test
+	public void iidOnBoolVectorKeepsPickerThoughItsTemplateIsNotOffered() throws Exception {
+		// "No template creates the prior" must be judged over all registered templates, not
+		// only those offered for the domain: no IID template fits a Boolean vector, but IID
+		// has templates, and Count Prior can be switched to.
+		BoolVectorParam flags = new BoolVectorParam(new boolean[] {true, false});
+		flags.setID("flags.s:anolis");
+		Bernoulli bernoulli = new Bernoulli();
+		bernoulli.initByName("param", new BoolScalarParam(false), "p", new RealScalarParam<>(0.5, UnitInterval.INSTANCE));
+		IID iid = new IID();
+		iid.initByName("param", flags, "distr", bernoulli);
+		iid.setID("flags.prior");
+
+		Row row = rowsFor(null, List.of(iid)).get(0);
+
+		assertEquals(List.of("CountPrior"), row.offered(), "the picker should stay and offer Count Prior");
+		assertNull(row.selected(), "IID is not among the offered templates, so nothing is selected");
+	}
+
+
+	@Test
+	public void priorWithoutTemplateInFirstRowDoesNotSpoilTheTemplateCache() throws Exception {
+		// The editors collect the templates once, when the first row is built, and create an
+		// instance of each from that row's prior. A row whose prior no template creates must
+		// not leave the cache in a state that takes the picker away from the rows after it.
+		RealVectorParam<PositiveReal> rates = new RealVectorParam<>(new double[] {0.5, 0.5}, PositiveReal.INSTANCE);
+		List<Row> iidRows = rowsFor(null, List.of(zeroSkippingIID("skipped.s:anolis"), iidOn(rates, "rates.s:anolis")));
+
+		assertFalse(iidRows.get(0).hasPicker(), "first row: " + iidRows.get(0));
+		assertEquals("IID.nonNegative", iidRows.get(1).selected(), "the IID row after it should keep its picker: " + iidRows.get(1));
+
+		clearTemplateCache();
+		List<Row> simplexRows = rowsFor(null, List.of(
+				simplexPriorWithoutTemplate("skipped.s:anolis"), dirichletOn("freqs.s:anolis", new Dirichlet())));
+
+		assertFalse(simplexRows.get(0).hasPicker(), "first row: " + simplexRows.get(0));
+		assertEquals("Dirichlet", simplexRows.get(1).selected(), "the Dirichlet row after it should keep its picker: " + simplexRows.get(1));
+	}
+
+
+	@Test
+	public void templateForThePriorBringsThePickerBack() throws Exception {
+		// The rule is about templates, not about classes: once a template creates the class
+		// (here a copy of the Dirichlet template, as a package would merge into
+		// parametricDistributions), the same row has a picker with that template selected.
+		String className = SimplexPriorWithoutTemplate.class.getName();
+		// a template can only create a class BEAST knows as a service, as a package's version.xml declares
+		BEASTClassLoader.addService(BEASTInterface.class.getName(), className, "TestFixturePackage");
+		UnaryOperator<String> addTemplate = xml -> {
+			Matcher m = Pattern.compile("<subtemplate[^>]*id=(['\"])Dirichlet\\1.*?</subtemplate>", Pattern.DOTALL).matcher(xml);
+			assertTrue(m.find(), "no Dirichlet template to copy");
+			String copy = m.group()
+					.replaceFirst("id=(['\"])Dirichlet\\1", "id=$1TestSimplexPrior$1")
+					.replace(Dirichlet.class.getName(), className);
+			return xml.substring(0, m.end()) + "\n" + copy + xml.substring(m.end());
+		};
+
+		Row row = rowsFor(addTemplate, List.of(simplexPriorWithoutTemplate("freqs.s:anolis"))).get(0);
+
+		assertTrue(row.hasPicker(), "a prior with a template should have a picker: " + row);
+		assertEquals("TestSimplexPrior", row.selected());
+		assertTrue(row.offered().contains("Dirichlet"), "Dirichlet should be offered too: " + row);
+	}
+
+
+	@Test
+	public void rowsWithoutPickerNameTheirPrior() throws Exception {
+		// Every row without a picker says what its prior is, whatever the reason there is
+		// no picker: the Markov chain prior of the Bayesian Skyline (its own editor never
+		// offers one), and an IID on an integer vector (no template fits the domain).
+		RealVectorParam<PositiveReal> popSizes = new RealVectorParam<>(new double[] {380.0, 380.0}, PositiveReal.INSTANCE);
+		popSizes.setID("bPopSizes.t:anolis");
+		MarkovChainDistribution mcd = new MarkovChainDistribution();
+		mcd.initByName("param", popSizes, "jeffreys", true);
+		mcd.setID("MarkovChainedPopSizes.t:anolis");
+
+		IntVectorParam<NonNegativeInt> counts = new IntVectorParam<>(new int[] {1, 2}, NonNegativeInt.INSTANCE);
+		counts.setID("counts.s:anolis");
+		IntUniform intUniform = new IntUniform(
+				new IntScalarParam(0, Int.INSTANCE), new IntScalarParam(0, Int.INSTANCE), new IntScalarParam(10, Int.INSTANCE));
+		IID iid = new IID();
+		iid.initByName("param", counts, "distr", intUniform);
+		iid.setID("counts.prior");
+
+		Row markovRow = rowsFor(null, List.of(mcd)).get(0);
+		clearTemplateCache();
+		Row intRow = rowsFor(null, List.of(iid)).get(0);
+
+		assertFalse(markovRow.hasPicker(), "Markov chain row: " + markovRow);
+		assertTrue(markovRow.labels().contains("Markov Chain Distribution"), "Markov chain row: " + markovRow);
+		assertFalse(intRow.hasPicker(), "IID on an integer vector: " + intRow);
+		assertTrue(intRow.labels().stream().anyMatch(text -> text.startsWith("IID: Int Uniform")),
+				"IID on an integer vector: " + intRow);
+	}
+
+
+	/** a prior no template creates, on a new Simplex parameter with the given id **/
+	private static Dirichlet simplexPriorWithoutTemplate(String paramID) {
+		return dirichletOn(paramID, new SimplexPriorWithoutTemplate());
+	}
+
+	/** initialises dirichlet as a prior on a new Simplex parameter with the given id **/
+	private static Dirichlet dirichletOn(String paramID, Dirichlet dirichlet) {
+		SimplexParam freqs = new SimplexParam(new double[] {0.3, 0.2, 0.25, 0.25});
+		freqs.setID(paramID);
+		dirichlet.initByName("param", freqs,
+				"alpha", new RealVectorParam<>(new double[] {1.0, 1.0, 1.0, 1.0}, PositiveReal.INSTANCE));
+		dirichlet.setID(paramID + ".prior");
+		return dirichlet;
+	}
+
+	/** an IID(Normal(0, 1)) no template creates, on a new positive vector with the given id **/
+	private static IID<?,?,?> zeroSkippingIID(String paramID) {
+		return initIID(new ZeroSkippingIID(), new RealVectorParam<>(new double[] {0.5, 0.5}, PositiveReal.INSTANCE), paramID);
+	}
+
+	/** an IID(Normal(0, 1)) prior on param, which gets the given id **/
+	private static IID<?,?,?> iidOn(RealVectorParam<?> param, String paramID) {
+		return initIID(new IID(), param, paramID);
+	}
+
+	@SuppressWarnings({"rawtypes"})
+	private static IID<?,?,?> initIID(IID iid, RealVectorParam<?> param, String paramID) {
+		param.setID(paramID);
+		Normal normal = new Normal();
+		normal.initByName(
+				"mean", new RealScalarParam<>(0.0, Real.INSTANCE),
+				"sigma", new RealScalarParam<>(1.0, PositiveReal.INSTANCE));
+		normal.setID(paramID + ".distr");
+		iid.initByName("param", param, "distr", normal);
+		iid.setID(paramID + ".prior");
+		return iid;
+	}
+
+
+	/**
+	 * What a row of the Priors panel shows: the ids of the templates its "distr" combo box
+	 * offers and of the one selected (both null if the row has no combo box; selected is also
+	 * null if the box is blank), and the texts of its labels.
+	 */
+	private record Row(List<String> offered, String selected, List<String> labels) {
+		boolean hasPicker() {
+			return offered != null;
+		}
+	}
+
+	/**
+	 * Builds the rows of the Priors panel for the given priors, in that order and in one
+	 * document, as PriorListInputEditor does. The priors must be initialised and have ids, as
+	 * must their parameters and the distributions inside them.
+	 *
+	 * @param templateEdit applied to the standard template before it is loaded, e.g. to add
+	 *                     a template as a package would; null to load it as it is
+	 */
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	private List<Row> rowsFor(UnaryOperator<String> templateEdit, List<? extends TensorDistribution> priors) throws Exception {
+		AtomicReference<Throwable> error = new AtomicReference<>();
+		List<Row> rows = new ArrayList<>();
+		runOnFXThread(() -> {
+			BeautiDoc doc = new BeautiDoc();
+			String template = doc.processTemplate(BeautiConfig.TEMPLATE_DIR + "/Standard.xml");
+			doc.loadTemplate(templateEdit == null ? template : templateEdit.apply(template));
+
+			List<Distribution> distributions = new ArrayList<>();
+			for (TensorDistribution prior : priors) {
+				doc.registerPlugin((BEASTInterface) prior.paramInput.get());
+				for (Object inner : prior.listActiveBEASTObjects()) {
+					if (inner instanceof TensorDistribution) {
+						doc.registerPlugin((BEASTInterface) inner);
+					}
+				}
+				doc.registerPlugin(prior);
+				distributions.add(prior);
+			}
+			Input<List<Distribution>> listInput =
+					new Input<>("distribution", "priors", distributions, Distribution.class);
+
+			for (int i = 0; i < priors.size(); i++) {
+				InputEditor editor = doc.getInputEditorFactory().createInputEditor(
+						listInput, i, (BEASTInterface) priors.get(i), false, InputEditor.ExpandOption.FALSE,
+						InputEditor.ButtonStatus.NONE, null, doc);
+				assertNotNull(editor, "no input editor created for row " + i);
+
+				ComboBox<?> comboBox = findComboBox(editor.getComponent());
+				List<String> labels = new ArrayList<>();
+				collectLabels(editor.getComponent(), labels);
+				rows.add(new Row(
+						comboBox == null ? null : comboBox.getItems().stream().map(item -> ((BeautiSubTemplate) item).getID()).toList(),
+						comboBox == null || comboBox.getValue() == null ? null : ((BeautiSubTemplate) comboBox.getValue()).getID(),
+						labels));
+			}
+		}, error);
+		rethrow(error);
+		return rows;
+	}
+
+	/** texts of the labels in the node tree rooted at node **/
+	private static void collectLabels(Node node, List<String> labels) {
+		if (node instanceof Label label) {
+			labels.add(label.getText());
+		}
+		if (node instanceof Parent parent) {
+			for (Node child : parent.getChildrenUnmodifiable()) {
+				collectLabels(child, labels);
+			}
+		}
+	}
+
+	/** for each combo box of templates in the node tree rooted at node, the ids of the templates it offers **/
+	private static void collectPickers(Node node, List<List<String>> pickers) {
+		if (node instanceof ComboBox<?> comboBox) {
+			pickers.add(comboBox.getItems().stream()
+					.filter(item -> item instanceof BeautiSubTemplate)
+					.map(item -> ((BeautiSubTemplate) item).getID()).toList());
+		}
+		if (node instanceof Parent parent) {
+			for (Node child : parent.getChildrenUnmodifiable()) {
+				collectPickers(child, pickers);
+			}
+		}
+	}
+
+	/** fail with the error of the task that ran on the JavaFX thread, if there was one **/
+	private static void rethrow(AtomicReference<Throwable> error) {
+		if (error.get() instanceof AssertionError e) {
+			throw e;
+		}
+		if (error.get() != null) {
+			error.get().printStackTrace();
+			fail("test could not be run: " + error.get());
+		}
 	}
 
 

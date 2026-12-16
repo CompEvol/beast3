@@ -12,6 +12,7 @@ import beast.base.spec.type.Tensor;
 import beast.base.spec.type.Vector;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
@@ -322,6 +323,18 @@ final class PriorEditorUtil {
 		return false;
 	}
 
+	/** label for a prior row without a drop-down: what the prior is and what it is built from **/
+	static Label createPriorLabel(BEASTInterface prior) {
+		Label label = new Label(priorText(prior));
+		// let the row stretch the label to its own height, so that the text is level with the
+		// buttons next to it instead of at the top of the row
+		label.setMaxHeight(Double.MAX_VALUE);
+		if (!innerDistributionText(prior).isEmpty()) {
+			label.setTooltip(new Tooltip("Expand the row to change it"));
+		}
+		return label;
+	}
+
 	/** space between the controls of a prior row, the same as FXUtils.newHBox() **/
 	static void spaceRow(Pane pane) {
 		if (pane instanceof HBox box) {
@@ -393,6 +406,48 @@ final class PriorEditorUtil {
 			}
 		}
 		return b.toString();
+	}
+
+	/**
+	 * the text of a prior row that has no dropdown: the name of the prior, taken from its class,
+	 * followed by the distributions it is built from, if any ({@link #innerDistributionText}),
+	 * e.g. "Markov Chain Distribution" or "IID: Int Uniform[0,10]"
+	 **/
+	static String priorText(BEASTInterface prior) {
+		if (prior == null) {
+			return "";
+		}
+		String name = prior.getClass().getSimpleName().replaceAll("([a-z])([A-Z])", "$1 $2");
+		String inner = innerDistributionText(prior);
+		return inner.isEmpty() ? name : name + ": " + inner;
+	}
+
+	/**
+	 * The template that creates exactly the class of an object, or null if none of the
+	 * templates does. A template for a superclass does not count: it would create an object
+	 * of that superclass, not of the class of current.
+	 * <p>
+	 * A prior that no registered template creates, such as one a package wires up in its own
+	 * template, cannot be chosen again once it is replaced, so the vector prior editors offer
+	 * no dropdown for it.
+	 *
+	 * @param current   the object, e.g. the prior of a row
+	 * @param templates the templates to search
+	 * @return the matching template, the last one if several create the class
+	 */
+	static BeautiSubTemplate templateOf(Object current, List<BeautiSubTemplate> templates) {
+		if (current == null || templates == null) {
+			return null;
+		}
+		String className = current.getClass().getName();
+		BeautiSubTemplate match = null;
+		for (BeautiSubTemplate template : templates) {
+			if (template.classInput.get() != null && template._class != null
+					&& template._class.getName().equals(className)) {
+				match = template;
+			}
+		}
+		return match;
 	}
 
 	/** the number of values of a vector shown on the "initial = ..." button **/
