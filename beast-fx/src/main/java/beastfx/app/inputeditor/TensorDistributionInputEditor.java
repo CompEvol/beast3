@@ -84,15 +84,10 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         if (distrComboBox != null) {
         	pane.getChildren().add(distrComboBox);
         } else {
-        	// no distribution to choose from for this prior: show what it is built from, so
-        	// that this is visible without expanding the row
-        	// (a prior that is not built from distributions gets no label)
-        	String inner = PriorEditorUtil.innerDistributionText(m_beastObject);
-        	if (!inner.isEmpty()) {
-        		innerDistrLabel = new Label(inner);
-        		innerDistrLabel.setTooltip(new Tooltip("Expand the row to change it"));
-        		pane.getChildren().add(innerDistrLabel);
-        	}
+        	// no distribution to choose from for this prior: show what it is and what it is
+        	// built from, so that this is visible without expanding the row
+        	priorLabel = PriorEditorUtil.createPriorLabel(m_beastObject);
+        	pane.getChildren().add(priorLabel);
         }
         FXUtils.createHMCButton(pane, m_beastObject, m_input);
         PriorEditorUtil.spaceRow(pane);
@@ -306,22 +301,24 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
         if (comboBox.getItems().size() == 0) {
         	return null;
         }
-        	
+        // A prior that no registered template creates (e.g. one a package wires up in its own
+        // template) could not be chosen again once replaced: offer no choice for it. All
+        // registered templates count, not only those offered: the template of the prior may
+        // not fit the domain, while another one does and can be switched to.
+        if (PriorEditorUtil.templateOf(prior, tensorTemplates) == null) {
+        	return null;
+        }
+
         comboBox.setId(text+".distr");
         // the label is the template name followed by the current parameter values, whether or
         // not the panel is expanded (as for scalar priors); the same function is used when the
         // cell is refreshed in validateInput(), so both always agree
         comboBox.setButtonCell(new PriorEditorUtil.DistrButtonCell(item -> PriorEditorUtil.distrLabel(item.toString() + getParameters(), m_beastObject)));
 
-        String id = prior.getID();
-
-        id = prior.getClass().getName();
-        		// id.substring(0, id.indexOf('.'));
         // among the offered templates only: several templates can create the same class
-        for (BeautiSubTemplate template : comboBox.getItems()) {
-            if (template.classInput.get() != null && template._class.getName().equals(id)) {
-                comboBox.setValue(template);
-            }
+        BeautiSubTemplate current = PriorEditorUtil.templateOf(prior, comboBox.getItems());
+        if (current != null) {
+        	comboBox.setValue(current);
         }
         comboBox.setOnAction(e -> {
             @SuppressWarnings("unchecked")
@@ -402,15 +399,15 @@ public class TensorDistributionInputEditor extends BEASTObjectInputEditor implem
 	private Button initialValueButton;
 
 	/** shown in place of the dropdown when there is no distribution to choose from **/
-	private Label innerDistrLabel;
+	private Label priorLabel;
 
 	@Override
 	public void validateInput() {
 		// a value in the parameter panel changed, so the parameters shown in the
 		// combo box label are out of date: re-render the cell
 		PriorEditorUtil.refreshLabel(distrComboBox);
-		if (innerDistrLabel != null) {
-			innerDistrLabel.setText(PriorEditorUtil.innerDistributionText(m_beastObject));
+		if (priorLabel != null) {
+			priorLabel.setText(PriorEditorUtil.priorText(m_beastObject));
 		}
 		// A new prior may not allow the current initial value. Report it like other
 		// validation errors instead of leaving an invalid model silently.
