@@ -490,6 +490,8 @@ public class ScalarDistributionInputEditorTest {
 		assertEquals(1, offset.getOffset());
 		assertEquals(PositiveInt.INSTANCE, offset.getParameterDomain());
 		assertEquals(1, offset.getLowerBoundOfParameter());
+		// as BEAST does before it evaluates the prior
+		offset.initAndValidate();
 		assertTrue(Double.isFinite(offset.calculateLogP()), "logP " + offset.calculateLogP());
 	}
 
