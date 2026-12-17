@@ -6,6 +6,7 @@ import beast.base.inference.Distribution;
 import beast.base.parser.PartitionContext;
 import beast.base.spec.Bounded;
 import beast.base.spec.domain.Int;
+import beast.base.spec.inference.distribution.ScalarDistribution;
 import beast.base.spec.inference.distribution.TensorDistribution;
 import beast.base.spec.type.Scalar;
 import beast.base.spec.type.Tensor;
@@ -290,6 +291,58 @@ final class PriorEditorUtil {
 	}
 
 	/**
+	 * @return a message if the bounds of the prior leave no values, e.g. a Normal bounded to
+	 * lower 10 and upper 1, or null if there are values or the bounds are not known.
+	 */
+	static String impossibleBoundsMessage(TensorDistribution<?,?> prior) {
+		if (prior == null) {
+			return null;
+		}
+		Object lower, upper;
+		try {
+			lower = prior.getLowerBoundOfParameter();
+			upper = prior.getUpperBoundOfParameter();
+		} catch (RuntimeException e) {
+			// the bounds cannot be determined: nothing to report
+			return null;
+		}
+		if (!(lower instanceof Number l) || !(upper instanceof Number u)) {
+			return null;
+		}
+		// an integer prior can have a single value, a real one needs an interval
+		boolean possible = lower instanceof Integer ? l.intValue() <= u.intValue() : l.doubleValue() < u.doubleValue();
+		return possible ? null : "The prior allows no values: its lower bound " + l
+				+ " is not below its upper bound " + u + ". Change the bounds.";
+	}
+
+	/**
+	 * For a prior without a parameter, e.g. that on the age of an MRCA prior. For a prior on a
+	 * parameter {@link #zeroProbabilityMessage} checks its initial value.
+	 *
+	 * @return a message if the bounds of the prior are so far out in the tail of the distribution
+	 * inside it that the probability between them is 0 in double precision, e.g. a Normal(0,1)
+	 * bounded to lower 50, so MCMC cannot start; null if there is some, or if that is not known.
+	 */
+	static String noProbabilityMessage(TensorDistribution<?,?> prior) {
+		if (!(prior instanceof ScalarDistribution<?,?> scalarPrior)) {
+			return null;
+		}
+		try {
+			scalarPrior.inverseCumulativeProbability(0.5);
+			return null;
+		} catch (IllegalStateException e) {
+			// a truncated distribution without probability has no quantiles and says so
+			return "The prior has no probability between its bounds " + prior.getLowerBoundOfParameter()
+					+ " and " + prior.getUpperBoundOfParameter()
+					+ ": they are too far from the values its distribution expects."
+					+ " Change the bounds or the parameters of the distribution.";
+		} catch (RuntimeException e) {
+			// the distribution has no quantile function: nothing to report
+			return null;
+		}
+	}
+
+	/**
 	 * Show an out-of-range initial value in the editor: the validation label (if the editor
 	 * has one) turns red, the "initial = ..." button turns red with the message as tooltip,
 	 * and validation listeners are told the input is invalid.
@@ -301,14 +354,16 @@ final class PriorEditorUtil {
 	 */
 	static boolean checkInitialValue(InputEditor.Base editor, TensorDistribution<?,?> prior,
 			Button initialValueButton, String initialValueTooltip) {
-		String initialValueMessage = invalidInitialValueMessage(prior);
+		// with impossible bounds no initial value is valid, so report the bounds instead
+		String boundsMessage = impossibleBoundsMessage(prior);
+		String initialValueMessage = boundsMessage != null ? boundsMessage : invalidInitialValueMessage(prior);
 		if (initialValueButton != null) {
 			initialValueButton.setStyle(initialValueMessage == null ? "" : INVALID_STYLE);
 			initialValueButton.setTooltip(new Tooltip(initialValueMessage == null ? initialValueTooltip : initialValueMessage));
 		}
 		// a prior that reaches outside the parameter's domain is reported first: fixing it
 		// may also make the initial value valid
-		String supportMessage = supportOutsideDomainMessage(prior);
+		String supportMessage = boundsMessage != null ? null : supportOutsideDomainMessage(prior);
 		String message = supportMessage != null ? supportMessage : initialValueMessage;
 		if (message == null) {
 			return true;

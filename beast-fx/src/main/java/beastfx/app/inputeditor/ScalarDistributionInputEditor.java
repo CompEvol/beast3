@@ -108,14 +108,15 @@ public class ScalarDistributionInputEditor extends BEASTObjectInputEditor implem
 
         if (useDefaultBehavior && (beastObject instanceof MRCAPrior) && m_beastObject != null) {
         	useDefaultBehavior = false;
-        	pane = new HBox();
-        	expandedInit(input, beastObject);
-        	pane = (Pane) pane.getChildren().get(1);
+        	// fill the box as ListInputEditor does for the other priors, so that
+        	// setExpandBox() finds the same contents
+        	m_expansionBox = FXUtils.newVBox();
+        	doc.getInputEditorFactory().addInputs(m_expansionBox, m_beastObject, this, this, doc);
         	setExpandBox(m_expansionBox);
+        	pane = m_expansionBox;
             registerAsListener(pane);
             getChildren().add(pane);
             return;
-        	//useDefaultBehavior = false;
         }
         
         //m_bAddButtons = true;

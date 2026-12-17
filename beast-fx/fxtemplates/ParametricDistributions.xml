@@ -123,7 +123,6 @@
         	suppressInputs='beast.base.spec.inference.distribution.TruncatedReal.param'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.TruncatedReal">
-            <param spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
             <lower spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
             <upper spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="1.0" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Normal">
@@ -139,7 +138,6 @@
         	suppressInputs='beast.base.spec.inference.distribution.TruncatedInt.param'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.TruncatedInt">
-            <param spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="0" estimate="false"/>
             <lower spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="0" estimate="false"/>
             <upper spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="1" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Poisson">
@@ -155,7 +153,6 @@
 			hmc='OffsetReal/offset/=ParametricDistributions/offset/'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.OffsetReal">
-            <param spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
             <offset spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Normal">
                 <mean spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
@@ -171,7 +168,6 @@
 			hmc='OffsetInt/offset/=ParametricDistributions/offset/'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.OffsetInt">
-            <param spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="0" estimate="false"/>
             <offset spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="0" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Poisson">
 	            <lambda spec="beast.base.spec.inference.parameter.RealScalarParam" domain="PositiveReal" value="0.693" estimate="false"/>
@@ -190,7 +186,6 @@
         	suppressInputs='beast.base.spec.inference.distribution.TruncatedInt.param'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.TruncatedInt" domain="NonNegativeInt">
-            <param spec="beast.base.spec.inference.parameter.IntScalarParam" domain="NonNegativeInt" value="0" estimate="false"/>
             <lower spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="0" estimate="false"/>
             <upper spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="1" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Poisson">
@@ -204,7 +199,6 @@
         	suppressInputs='beast.base.spec.inference.distribution.TruncatedInt.param'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.TruncatedInt" domain="PositiveInt">
-            <param spec="beast.base.spec.inference.parameter.IntScalarParam" domain="PositiveInt" value="1" estimate="false"/>
             <lower spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="1" estimate="false"/>
             <upper spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="2" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Poisson">
@@ -219,7 +213,6 @@
 			hmc='OffsetInt/offset/=ParametricDistributions/offset/'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.OffsetInt" domain="NonNegativeInt">
-            <param spec="beast.base.spec.inference.parameter.IntScalarParam" domain="NonNegativeInt" value="0" estimate="false"/>
             <offset spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="0" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Poisson">
 	            <lambda spec="beast.base.spec.inference.parameter.RealScalarParam" domain="PositiveReal" value="0.693" estimate="false"/>
@@ -233,7 +226,6 @@
 			hmc='OffsetInt/offset/=ParametricDistributions/offset/'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.OffsetInt" domain="PositiveInt">
-            <param spec="beast.base.spec.inference.parameter.IntScalarParam" domain="PositiveInt" value="1" estimate="false"/>
             <offset spec="beast.base.spec.inference.parameter.IntScalarParam" domain="Int" value="1" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Poisson">
 	            <lambda spec="beast.base.spec.inference.parameter.RealScalarParam" domain="PositiveReal" value="0.693" estimate="false"/>
@@ -247,7 +239,6 @@
 			hmc='OffsetReal/offset/=ParametricDistributions/offset/'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.OffsetReal" domain="NonNegativeReal">
-            <param spec="beast.base.spec.inference.parameter.RealScalarParam" domain="NonNegativeReal" value="1.0" estimate="false"/>
             <offset spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.LogNormal" meanInRealSpace="false">
                 <M spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
@@ -262,7 +253,6 @@
 			hmc='OffsetReal/offset/=ParametricDistributions/offset/'>
             <![CDATA[
         <distr spec="beast.base.spec.inference.distribution.OffsetReal" domain="UnitInterval">
-            <param spec="beast.base.spec.inference.parameter.RealScalarParam" domain="UnitInterval" value="0.5" estimate="false"/>
             <offset spec="beast.base.spec.inference.parameter.RealScalarParam" domain="Real" value="0.0" estimate="false"/>
             <distribution spec="beast.base.spec.inference.distribution.Beta">
                 <alpha spec="beast.base.spec.inference.parameter.RealScalarParam" domain="PositiveReal" value="1.0" estimate="false"/>
