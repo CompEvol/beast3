@@ -36,6 +36,7 @@ import beast.base.parser.PartitionContext;
 import beast.base.spec.domain.PositiveReal;
 import beast.base.spec.domain.Real;
 import beast.base.spec.evolution.tree.MRCAPrior;
+import beast.base.spec.inference.distribution.ScalarDistribution;
 import beast.base.spec.inference.distribution.Gamma;
 import beast.base.spec.inference.parameter.RealScalarParam;
 
@@ -443,15 +444,19 @@ public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandB
 	}
 
 	/**
-	 * Mark the row when the bounds of the distribution leave no values. There is no initial
-	 * value to check: the age of the clade is that in the starting tree.
+	 * Mark the row when the bounds of the distribution leave no values or no probability.
+	 * There is no initial value to check: the age of the clade is that in the starting tree.
 	 */
 	@Override
 	public void validateInput() {
 		if (m_validateLabel == null) {
 			return;
 		}
-		String message = PriorEditorUtil.impossibleBoundsMessage(((MRCAPrior) m_beastObject).distInput.get());
+		ScalarDistribution<?,?> distr = ((MRCAPrior) m_beastObject).distInput.get();
+		String message = PriorEditorUtil.impossibleBoundsMessage(distr);
+		if (message == null) {
+			message = PriorEditorUtil.noProbabilityMessage(distr);
+		}
 		m_validateLabel.setTooltip(message == null ? null : new Tooltip(message));
 		m_validateLabel.setVisible(message != null);
 	}

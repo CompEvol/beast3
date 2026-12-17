@@ -6,6 +6,7 @@ import beast.base.inference.Distribution;
 import beast.base.parser.PartitionContext;
 import beast.base.spec.Bounded;
 import beast.base.spec.domain.Int;
+import beast.base.spec.inference.distribution.ScalarDistribution;
 import beast.base.spec.inference.distribution.TensorDistribution;
 import beast.base.spec.type.Scalar;
 import beast.base.spec.type.Tensor;
@@ -312,6 +313,33 @@ final class PriorEditorUtil {
 		boolean possible = lower instanceof Integer ? l.intValue() <= u.intValue() : l.doubleValue() < u.doubleValue();
 		return possible ? null : "The prior allows no values: its lower bound " + l
 				+ " is not below its upper bound " + u + ". Change the bounds.";
+	}
+
+	/**
+	 * For a prior without a parameter, e.g. that on the age of an MRCA prior. For a prior on a
+	 * parameter {@link #zeroProbabilityMessage} checks its initial value.
+	 *
+	 * @return a message if the bounds of the prior are so far out in the tail of the distribution
+	 * inside it that the probability between them is 0 in double precision, e.g. a Normal(0,1)
+	 * bounded to lower 50, so MCMC cannot start; null if there is some, or if that is not known.
+	 */
+	static String noProbabilityMessage(TensorDistribution<?,?> prior) {
+		if (!(prior instanceof ScalarDistribution<?,?> scalarPrior)) {
+			return null;
+		}
+		try {
+			scalarPrior.inverseCumulativeProbability(0.5);
+			return null;
+		} catch (IllegalStateException e) {
+			// a truncated distribution without probability has no quantiles and says so
+			return "The prior has no probability between its bounds " + prior.getLowerBoundOfParameter()
+					+ " and " + prior.getUpperBoundOfParameter()
+					+ ": they are too far from the values its distribution expects."
+					+ " Change the bounds or the parameters of the distribution.";
+		} catch (RuntimeException e) {
+			// the distribution has no quantile function: nothing to report
+			return null;
+		}
 	}
 
 	/**
