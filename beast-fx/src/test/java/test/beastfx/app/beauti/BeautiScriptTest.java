@@ -115,4 +115,17 @@ public class BeautiScriptTest {
         assertEquals(2, assertThrows(ScriptException.class, () -> run("import nexus '" + DNA + "';\nestimate nothing;\n")).line);
         assertEquals(3, assertThrows(ScriptException.class, () -> run("import nexus '" + DNA + "';\ndescribe;\ntemplate Standard;\n")).line);
     }
+
+    @Test
+    public void theScriptIsFoundAmongTheArgumentsAndCaptureIsIgnored() {
+        assertEquals("a.txt", BeautiScript.scriptArgument(new String[] {"-script", "a.txt"}));
+        assertEquals("a.txt", BeautiScript.scriptArgument(new String[] {"a.txt"}));
+        // the Mac application always passes -capture, before the arguments of the user
+        assertEquals("a.txt", BeautiScript.scriptArgument(new String[] {"-capture", "-script", "a.txt"}));
+        assertEquals("a.txt", BeautiScript.scriptArgument(new String[] {"-script", "a.txt", "-capture"}));
+        assertEquals(null, BeautiScript.scriptArgument(new String[] {"-script"}));
+        assertEquals(null, BeautiScript.scriptArgument(new String[] {"-capture"}));
+        assertEquals(null, BeautiScript.scriptArgument(new String[] {"-script", "a.txt", "-template", "Standard"}));
+        assertEquals(null, BeautiScript.scriptArgument(new String[] {"-script", "a.txt", "b.txt"}));
+    }
 }
