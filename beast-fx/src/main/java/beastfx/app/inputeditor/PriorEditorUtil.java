@@ -24,9 +24,10 @@ import java.util.function.Function;
  * Code shared by the prior input editors ({@link ScalarDistributionInputEditor},
  * {@link IIDInputEditor} and {@link TensorDistributionInputEditor}), so that
  * the three editors replace a prior, label their distribution combo box and
- * report an out-of-range initial value in the same way.
+ * report an out-of-range initial value in the same way. A script's prior command
+ * (BeautiScript) replaces a prior with the same function.
  */
-final class PriorEditorUtil {
+public final class PriorEditorUtil {
 
 	private PriorEditorUtil() {
 	}
@@ -40,7 +41,7 @@ final class PriorEditorUtil {
 	 *
 	 * @return the new prior
 	 */
-	static TensorDistribution<?,?> replacePrior(BeautiDoc doc, BeautiSubTemplate template,
+	public static TensorDistribution<?,?> replacePrior(BeautiDoc doc, BeautiSubTemplate template,
 			PartitionContext context, List<Distribution> list, int itemNr) {
 		TensorDistribution<?,?> oldPrior = (TensorDistribution<?,?>) list.get(itemNr);
 		String id = oldPrior.getID();

@@ -17,11 +17,25 @@ import java.util.regex.Pattern;
 import beast.base.core.BEASTInterface;
 import beast.base.core.Input;
 import beast.base.core.ProgramStatus;
+import beast.base.evolution.alignment.Taxon;
+import beast.base.evolution.alignment.TaxonSet;
+import beast.base.evolution.tree.TraitSet;
+import beast.base.evolution.tree.Tree;
+import beast.base.evolution.tree.TreeDistribution;
+import beast.base.inference.CompoundDistribution;
+import beast.base.inference.Distribution;
+import beast.base.inference.State;
 import beast.base.inference.StateNode;
+import beast.base.spec.evolution.tree.MRCAPrior;
 import beast.pkgmgmt.PackageManager;
+import beastfx.app.inputeditor.BEASTObjectPanel;
 import beastfx.app.inputeditor.BeautiConfig;
 import beastfx.app.inputeditor.BeautiDoc;
 import beastfx.app.inputeditor.BeautiSubTemplate;
+import beastfx.app.inputeditor.MRCAPriorInputEditor;
+import beastfx.app.inputeditor.PriorEditorUtil;
+import beast.base.parser.PartitionContext;
+import beast.base.spec.inference.distribution.TensorDistribution;
 
 /**
  * Applies a script of actions to a BEAUti document without showing BEAUti, and writes the
@@ -43,6 +57,16 @@ import beastfx.app.inputeditor.BeautiSubTemplate;
  * choose ID.INPUT = TEMPLATE;               the same for the input of one object
  * set ID.INPUT = VALUE;                     set a value, as a text field or a checkbox does; @ID refers to an object
  * estimate ID; fix ID;                      the estimate checkbox
+ * treeprior TEMPLATE;                       the tree prior of every tree, as its drop-down in the Priors panel
+ * prior ID = TEMPLATE INPUT=VALUE ...;      the prior of a parameter, as its drop-down in the Priors panel, and the
+ *                                           values of the new distribution; also the distribution of an mrca prior
+ * dates file=FILE;                          tip dates from a tab-delimited file: taxon, then date
+ * dates after-last=CHAR;                    tip dates from the taxon names; also before-first=CHAR, regex=PATTERN
+ *                                           options of dates: format=PATTERN (e.g. yyyy-M-dd), unit=year|month|day,
+ *                                           direction=forward|backward (since some time in the past, or before the present)
+ * taxset NAME = TAXON TAXON ...;            a set of taxa
+ * mrca NAME [tipsonly] [monophyletic];      a prior on the taxon set NAME, called NAME.prior; with tipsonly the
+ *                                           dates of its tips are sampled. Its distribution: choose NAME.prior.distr = ...
  * describe;                                 list what can be chosen and what is estimated
  * save FILE;                                write the analysis file
  * </pre>
@@ -258,6 +282,40 @@ public class BeautiScript {
                     estimate(command, name, command.name().equals("estimate"));
                 }
             }
+            case "treeprior" -> {
+                need(command, w.size() == 2, "expected: treeprior TEMPLATE");
+                open(command);
+                treePrior(command, w.get(1));
+            }
+            case "prior" -> {
+                need(command, w.size() >= 4 && w.get(2).equals("="), "expected: prior ID = TEMPLATE INPUT=VALUE ...");
+                open(command);
+                prior(command, w.get(1), w.get(3), options(command, 4));
+            }
+            case "dates" -> {
+                open(command);
+                dates(command, options(command, 1, "file", "after-last", "before-first", "regex", "format", "unit", "direction"));
+            }
+            case "taxset" -> {
+                need(command, w.size() >= 4 && w.get(2).equals("="), "expected: taxset NAME = TAXON TAXON ...");
+                open(command);
+                taxset(command, w.get(1), w.subList(3, w.size()));
+            }
+            case "mrca" -> {
+                need(command, w.size() >= 2, "expected: mrca NAME [tipsonly] [monophyletic]");
+                open(command);
+                boolean tipsOnly = false, monophyletic = false;
+                for (String flag : w.subList(2, w.size())) {
+                    if (flag.equalsIgnoreCase("tipsonly")) {
+                        tipsOnly = true;
+                    } else if (flag.equalsIgnoreCase("monophyletic")) {
+                        monophyletic = true;
+                    } else {
+                        throw new ScriptException(command.line, "expected: mrca NAME [tipsonly] [monophyletic]", null);
+                    }
+                }
+                mrca(command, w.get(1), tipsOnly, monophyletic);
+            }
             case "describe" -> {
                 need(command, w.size() == 1, "expected: describe");
                 open(command);
@@ -270,7 +328,7 @@ public class BeautiScript {
                 doc.save(file(w.get(1)));
             }
             default -> throw new ScriptException(command.line, "unknown command '" + w.get(0) + "'; the commands are: "
-                    + "template, import, load, choose, set, estimate, fix, describe, save", null);
+                    + "template, import, load, choose, set, estimate, fix, treeprior, prior, dates, taxset, mrca, describe, save", null);
         }
     }
 
@@ -460,6 +518,255 @@ public class BeautiScript {
                 target.object.initAndValidate();
             } else {
                 target.object.validateInputs();
+            }
+        }
+        doc.scrubAll(true, false);
+    }
+
+    /** @return the options NAME = VALUE of a command from the given word on; a name not in the list is an error */
+    private static java.util.Map<String, String> options(Command command, int from, String... names) {
+        List<String> w = command.words;
+        java.util.Map<String, String> options = new java.util.LinkedHashMap<>();
+        for (int i = from; i < w.size(); i += 3) {
+            need(command, i + 2 < w.size() && w.get(i + 1).equals("="), "expected NAME=VALUE after '" + w.get(i) + "'");
+            String name = names.length == 0 ? w.get(i) : w.get(i).toLowerCase();
+            need(command, names.length == 0 || List.of(names).contains(name), "unknown option '" + w.get(i) + "'; the options are: " + String.join(", ", names));
+            options.put(name, w.get(i + 2));
+        }
+        return options;
+    }
+
+    /** @return the trees of the analysis: those in the state */
+    private List<Tree> trees() {
+        List<Tree> trees = new ArrayList<>();
+        if (doc.pluginmap.get("state") instanceof State state) {
+            for (StateNode node : state.stateNodeInput.get()) {
+                if (node instanceof Tree tree) {
+                    trees.add(tree);
+                }
+            }
+        }
+        return trees;
+    }
+
+    /**
+     * The drop-down of the distribution of a prior in the Priors panel: of the prior on a parameter
+     * (ScalarDistributionInputEditor), or of an MRCA prior (MRCAPriorInputEditor). Then the values of the new
+     * distribution, as its text fields.
+     */
+    private void prior(Command command, String name, String templateName, java.util.Map<String, String> values) {
+        need(command, doc.pluginmap.get("prior") instanceof CompoundDistribution, "the analysis has no prior");
+        CompoundDistribution all = (CompoundDistribution) doc.pluginmap.get("prior");
+        List<Distribution> list = all.pDistributions.get();
+        List<BEASTInterface> changed = new ArrayList<>();
+        for (int item = 0; item < list.size(); item++) {
+            Distribution d = list.get(item);
+            BEASTInterface owner;
+            Input<?> input;
+            if (d instanceof MRCAPrior mrca && (named(d.getID(), name) || d.getID().equals(name + ".prior"))) {
+                owner = mrca;
+                input = mrca.distInput;
+            } else if (d instanceof TensorDistribution<?, ?> t && (named(d.getID(), name)
+                    || t.paramInput.get() instanceof BEASTInterface param && named(param.getID(), name))) {
+                owner = all;
+                input = all.pDistributions;
+            } else {
+                continue;
+            }
+            BeautiSubTemplate chosen = null;
+            Set<String> names = new TreeSet<>();
+            for (BeautiSubTemplate t : doc.getInputEditorFactory().getAvailableTemplates(input, owner, null, doc)) {
+                if (t._class == null || !TensorDistribution.class.isAssignableFrom(t._class)) {
+                    // a tree prior, say: not a distribution of a parameter or of a date
+                    continue;
+                }
+                names.add(t.getID());
+                if (chosen == null && t.getID().equalsIgnoreCase(templateName)) {
+                    chosen = t;
+                }
+            }
+            need(command, chosen != null, "no template '" + templateName + "' for the prior of " + name + "; available: " + String.join(", ", names));
+            if (d instanceof MRCAPrior mrca) {
+                changed.add(chosen.createSubNet(new PartitionContext(""), mrca, mrca.distInput, true));
+            } else {
+                changed.add(PriorEditorUtil.replacePrior(doc, chosen, doc.getContextFor(d), list, item));
+            }
+        }
+        need(command, !changed.isEmpty(), "there is no prior on '" + name + "' (the parameter, or the id of the prior)");
+        for (BEASTInterface distribution : changed) {
+            for (java.util.Map.Entry<String, String> value : values.entrySet()) {
+                Input<?> input = input(distribution, value.getKey());
+                need(command, input != null, distribution.getID() + " has no input '" + value.getKey() + "'");
+                if (input.get() instanceof BEASTInterface parameter && input(parameter, "value") != null) {
+                    // a fixed parameter of the distribution takes its value when it is initialised
+                    input(parameter, "value").setValue(value.getValue(), parameter);
+                    parameter.initAndValidate();
+                } else {
+                    input.setValue(value.getValue(), distribution);
+                }
+            }
+            distribution.validateInputs();
+        }
+        doc.scrubAll(true, false);
+    }
+
+    /** The drop-down of a tree prior in the Priors panel (TreeDistributionInputEditor), for every tree. */
+    private void treePrior(Command command, String templateName) {
+        need(command, doc.pluginmap.get("prior") instanceof CompoundDistribution, "the analysis has no prior");
+        CompoundDistribution prior = (CompoundDistribution) doc.pluginmap.get("prior");
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        List<BEASTInterface> list = (List) prior.pDistributions.get();
+        int changed = 0;
+        for (int item = 0; item < list.size(); item++) {
+            if (!(list.get(item) instanceof TreeDistribution)) {
+                continue;
+            }
+            BeautiSubTemplate chosen = null;
+            Set<String> names = new TreeSet<>();
+            for (BeautiSubTemplate t : doc.getInputEditorFactory().getAvailableTemplates(prior.pDistributions, prior, null, doc)) {
+                if (TreeDistribution.class.isAssignableFrom(t._class)) {
+                    names.add(t.getID());
+                    if (t.getID().equalsIgnoreCase(templateName)) {
+                        chosen = t;
+                    }
+                }
+            }
+            need(command, chosen != null, "no tree prior '" + templateName + "'; available: " + String.join(", ", names));
+            chosen.createSubNet(doc.getContextFor(list.get(item)), list, item, true);
+            changed++;
+        }
+        need(command, changed > 0, "the analysis has no tree prior to change");
+        doc.scrubAll(true, false);
+    }
+
+    /**
+     * The Tip Dates panel (TipDatesInputEditor): the Use tip dates checkbox, the units and direction, the
+     * date format, and the dates as its guess dialog sets them from a file or from the taxon names.
+     */
+    private void dates(Command command, java.util.Map<String, String> options) throws IOException {
+        int sources = 0;
+        for (String source : new String[] {"file", "after-last", "before-first", "regex"}) {
+            sources += options.containsKey(source) ? 1 : 0;
+        }
+        need(command, sources == 1, "expected one of: dates file=FILE, dates after-last=CHAR, dates before-first=CHAR, dates regex=PATTERN");
+        String traitName = TraitSet.DATE_FORWARD_TRAIT;
+        if (options.containsKey("direction")) {
+            String direction = options.get("direction").toLowerCase();
+            need(command, direction.equals("forward") || direction.equals("backward"), "direction is forward or backward");
+            traitName = direction.equals("forward") ? TraitSet.DATE_FORWARD_TRAIT : TraitSet.DATE_BACKWARD_TRAIT;
+        }
+        TraitSet.Units units = null;
+        if (options.containsKey("unit")) {
+            for (TraitSet.Units u : TraitSet.Units.values()) {
+                if (u.toString().equalsIgnoreCase(options.get("unit"))) {
+                    units = u;
+                }
+            }
+            need(command, units != null, "unit is year, month or day");
+        }
+        java.util.Map<String, String> fromFile = null;
+        Pattern pattern = null;
+        if (options.containsKey("file")) {
+            // tab-delimited, the taxon then its date; lines for other names (a header, say) are not used
+            fromFile = new java.util.HashMap<>();
+            for (String line : Files.readAllLines(existing(command, options.get("file")).toPath(), StandardCharsets.UTF_8)) {
+                String[] columns = line.trim().split("\t");
+                if (columns.length >= 2) {
+                    fromFile.put(columns[0], columns[1].trim());
+                }
+            }
+        } else if (options.containsKey("after-last")) {
+            pattern = Pattern.compile("^.*" + Pattern.quote(options.get("after-last")) + "(.*)$");
+        } else if (options.containsKey("before-first")) {
+            pattern = Pattern.compile("^(.*?)" + Pattern.quote(options.get("before-first")) + ".*$");
+        } else {
+            pattern = Pattern.compile(options.get("regex"));
+        }
+        List<Tree> trees = trees();
+        need(command, !trees.isEmpty(), "the analysis has no tree");
+        for (Tree tree : trees) {
+            TraitSet traitSet = tree.getDateTrait();
+            if (traitSet == null) {
+                traitSet = new TraitSet();
+                traitSet.initByName("traitname", traitName, "taxa", tree.getTaxonset(), "value", "");
+                traitSet.setID("dateTrait.t:" + BeautiDoc.parsePartition(tree.getID()));
+            }
+            StringBuilder value = new StringBuilder();
+            for (String taxon : traitSet.taxaInput.get().asStringList()) {
+                String date;
+                if (fromFile != null) {
+                    date = fromFile.get(taxon);
+                    need(command, date != null, "no date for taxon " + taxon + " in " + options.get("file"));
+                } else {
+                    Matcher m = pattern.matcher(taxon);
+                    need(command, m.matches() && m.groupCount() >= 1 && !m.group(1).isEmpty(), "no date found in the taxon name " + taxon);
+                    date = m.group(1);
+                }
+                value.append(value.length() > 0 ? "," : "").append(taxon).append("=").append(date);
+            }
+            traitSet.traitNameInput.setValue(traitName, traitSet);
+            if (units != null) {
+                traitSet.unitsInput.setValue(units, traitSet);
+            }
+            traitSet.dateTimeFormatInput.setValue(options.get("format"), traitSet);
+            traitSet.traitsInput.setValue(value.toString(), traitSet);
+            traitSet.initAndValidate();
+            tree.setDateTrait(traitSet);
+        }
+        doc.scrubAll(true, false);
+    }
+
+    private void taxset(Command command, String name, List<String> taxa) {
+        need(command, !doc.pluginmap.containsKey(name), "there is already an object with id " + name);
+        Set<String> known = new TreeSet<>();
+        for (Tree tree : trees()) {
+            known.addAll(tree.getTaxonset().asStringList());
+        }
+        TaxonSet taxonSet = new TaxonSet();
+        taxonSet.setID(name);
+        for (String taxon : taxa) {
+            need(command, known.contains(taxon), "there is no taxon " + taxon);
+            Taxon t = doc.getTaxon(taxon);
+            taxonSet.taxonsetInput.setValue(t, taxonSet);
+        }
+        taxonSet.initAndValidate();
+        BEASTObjectPanel.addPluginToMap(taxonSet, doc);
+    }
+
+    /**
+     * The + button of the Priors panel with an MRCA prior (MRCAPriorProvider), and its tips-only and
+     * monophyletic checkboxes (MRCAPriorInputEditor).
+     */
+    private void mrca(Command command, String name, boolean tipsOnly, boolean monophyletic) {
+        need(command, doc.pluginmap.get(name) instanceof TaxonSet, "there is no taxon set " + name + ": make it with taxset");
+        need(command, !doc.pluginmap.containsKey(name + ".prior"), "there is already a prior " + name + ".prior");
+        need(command, doc.pluginmap.get("prior") instanceof CompoundDistribution, "the analysis has no prior");
+        TaxonSet taxonSet = (TaxonSet) doc.pluginmap.get(name);
+        Tree tree = null;
+        for (Tree t : trees()) {
+            if (t.getTaxonset().asStringList().containsAll(taxonSet.asStringList())) {
+                tree = t;
+                break;
+            }
+        }
+        need(command, tree != null, "no tree has all the taxa of " + name);
+        List<Object> args = new ArrayList<>();
+        args.add(taxonSet);
+        args.add(null);
+        args.add(BeautiDoc.parsePartition(tree.getID()));
+        List<Distribution> made = new MRCAPriorProvider().createDistribution(doc, args);
+        MRCAPrior prior = (MRCAPrior) made.get(0);
+        prior.isMonophyleticInput.setValue(monophyletic, prior);
+        prior.onlyUseTipsInput.setValue(tipsOnly, prior);
+        CompoundDistribution all = (CompoundDistribution) doc.pluginmap.get("prior");
+        all.pDistributions.setValue(prior, all);
+        BEASTObjectPanel.addPluginToMap(prior, doc);
+        if (tipsOnly) {
+            MRCAPriorInputEditor.enableTipSampling(prior, doc);
+            for (BEASTInterface o : taxonSet.getOutputs()) {
+                if (o instanceof beast.base.evolution.operator.TipDatesRandomWalker) {
+                    BEASTObjectPanel.addPluginToMap(o, doc);
+                }
             }
         }
         doc.scrubAll(true, false);
