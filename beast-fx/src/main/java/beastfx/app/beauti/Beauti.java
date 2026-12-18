@@ -40,6 +40,12 @@ public class Beauti extends Application {
     public static void main(String[] args) {
     	ProgramStatus.name = "BEAUti";
 
+        // a script of actions is applied without showing BEAUti (issue #396)
+        if (java.util.Arrays.asList(args).contains("-script")) {
+            BeautiScript.main(args);
+            return;
+        }
+
         // check for new packages in the background
         new Thread() {
         	public void run() {
