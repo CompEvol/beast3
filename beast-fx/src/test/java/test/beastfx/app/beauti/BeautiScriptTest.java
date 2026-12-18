@@ -116,6 +116,122 @@ public class BeautiScriptTest {
         assertEquals(3, assertThrows(ScriptException.class, () -> run("import nexus '" + DNA + "';\ndescribe;\ntemplate Standard;\n")).line);
     }
 
+    /** Four sequences whose names end in a date, as a FASTA file. */
+    private String dated() throws Exception {
+        Path fasta = dir.resolve("dated.fasta");
+        Files.writeString(fasta, ">a|2000\nACGTACGTAC\n>b|2001.5\nACGTACGTAA\n>c|2003\nACGAACGTAC\n>d|2004\nACGTTCGTAC\n");
+        return fasta.toString();
+    }
+
+    @Test
+    public void datesAreTakenFromTheTaxonNames() throws Exception {
+        run("import fasta nucleotide '" + dated() + "';\n"
+                + "dates after-last=| direction=backward;\n"
+                + "save out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        assertTrue(xml.contains("id=\"dateTrait.t:dated\""), "the tree has a date trait");
+        assertTrue(xml.contains("traitname=\"date-backward\""), "direction");
+        assertTrue(xml.contains("a|2000=2000") && xml.contains("b|2001.5=2001.5"), "dates");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+    }
+
+    @Test
+    public void datesAreReadFromAFileAndOtherLinesAreNotUsed() throws Exception {
+        Path dates = dir.resolve("dates.tsv");
+        Files.writeString(dates, "taxon\tdate\tnote\na|2000\t2000-03-01\tx\nb|2001.5\t2001-06-30\tx\nc|2003\t2003-01-01\tx\nd|2004\t2004-12-31\tx\n");
+        run("import fasta nucleotide '" + dated() + "';\n"
+                + "dates file='" + dates + "' format=yyyy-M-dd unit=year;\n"
+                + "save out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        assertTrue(xml.contains("traitname=\"date-forward\""), "forward by default");
+        assertTrue(xml.contains("dateFormat=\"yyyy-M-dd\""), "format");
+        assertTrue(xml.contains("a|2000=2000-03-01,b|2001.5=2001-06-30"), "the second column, in the order of the taxa");
+        assertFalse(xml.contains("taxon=date"), "the header line is not a taxon");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+    }
+
+    @Test
+    public void treepriorReplacesTheTreePrior() throws Exception {
+        run("import fasta nucleotide '" + dated() + "';\n"
+                + "dates after-last=|;\n"
+                + "treeprior CoalescentExponentialPopulation;\n"
+                + "save out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        assertTrue(xml.contains("ExponentialGrowth"), "population model");
+        assertTrue(xml.contains("growthRate.t:dated"), "its parameters are in the analysis");
+        assertFalse(xml.contains("YuleModel"), "the Yule prior is replaced, with its operators");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+        ScriptException e = assertThrows(ScriptException.class,
+                () -> run("import fasta nucleotide '" + dated() + "';\ntreeprior HKY;\n"));
+        assertEquals(2, e.line);
+        assertTrue(e.getMessage().contains("CoalescentConstantPopulation") && !e.getMessage().contains("LogNormal"), e.getMessage());
+    }
+
+    @Test
+    public void aTipsOnlyPriorSamplesTheDateOfItsTips() throws Exception {
+        run("import fasta nucleotide '" + dated() + "';\n"
+                + "dates after-last=|;\n"
+                + "treeprior CoalescentConstantPopulation;\n"
+                + "taxset oldest = 'a|2000';\n"
+                + "mrca oldest tipsonly;\n"
+                + "prior oldest = Uniform lower=1999.5 upper=2000.5;\n"
+                + "set tipDatesSampler.oldest.weight = 7;\n"
+                + "save out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        assertTrue(xml.contains("id=\"oldest.prior\"") && xml.contains("tipsonly=\"true\""), "the prior");
+        assertTrue(xml.contains("value=\"1999.5\"") && xml.contains("value=\"2000.5\""), "bounds of its distribution");
+        assertTrue(xml.contains("id=\"tipDatesSampler.oldest\"") && xml.contains("TipDatesRandomWalker"), "the operator on the date");
+        assertTrue(xml.contains("weight=\"7.0\""), "its weight");
+        assertTrue(xml.contains("<log idref=\"oldest.prior\"/>"), "the prior is logged");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+    }
+
+    @Test
+    public void anMrcaPriorWithoutTipsonlyHasNoOperatorOnDates() throws Exception {
+        run("import fasta nucleotide '" + dated() + "';\n"
+                + "taxset pair = 'a|2000' 'b|2001.5';\n"
+                + "mrca pair monophyletic;\n"
+                + "save out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        assertTrue(xml.contains("id=\"pair.prior\"") && xml.contains("monophyletic=\"true\""), "the prior");
+        assertFalse(xml.contains("TipDatesRandomWalker"), "no operator on dates");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+    }
+
+    @Test
+    public void priorReplacesTheDistributionOfAParameterAndSetsItsValues() throws Exception {
+        run("import nexus '" + DNA + "';\n"
+                + "choose substModel = HKY;\n"
+                + "prior kappa = LogUniform lower=0.01 upper=50;\n"
+                + "save out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        int at = xml.indexOf("<LogUniform id=\"KappaPrior.s:dna\"");
+        assertTrue(at > 0, "the prior keeps its id and has the new distribution");
+        assertTrue(xml.indexOf("param=\"@kappa.s:dna\"", at) > 0, "and its parameter");
+        assertTrue(xml.contains("value=\"0.01\"") && xml.contains("value=\"50.0\""), "values of the distribution");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+        ScriptException e = assertThrows(ScriptException.class,
+                () -> run("import nexus '" + DNA + "';\nchoose substModel = HKY;\nprior kappa = YuleModel;\n"));
+        assertEquals(3, e.line);
+        assertTrue(e.getMessage().contains("LogNormal") && !e.getMessage().contains("available: Beta, Binomial, BirthDeathModel"), e.getMessage());
+    }
+
+    @Test
+    public void mistakesInDatesTaxsetMrcaAndPriorAreErrorsWithALine() throws Exception {
+        String start = "import fasta nucleotide '" + dated() + "';\n";
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "dates unit=year;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "dates after-last=| file=x.tsv;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "dates after-last=| unit=week;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "dates after-last=_;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "dates file=no_such_file.tsv;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "taxset s = 'a|2000' nobody;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "mrca s;\n")).line);
+        assertEquals(3, assertThrows(ScriptException.class, () -> run(start + "taxset s = 'a|2000';\nmrca s sometimes;\n")).line);
+        assertEquals(2, assertThrows(ScriptException.class, () -> run(start + "prior nothing = Uniform;\n")).line);
+        assertEquals(4, assertThrows(ScriptException.class,
+                () -> run(start + "taxset s = 'a|2000';\nmrca s tipsonly;\nprior s = Uniform nosuchinput=1;\n")).line);
+    }
+
     @Test
     public void theScriptIsFoundAmongTheArgumentsAndCaptureIsIgnored() {
         assertEquals("a.txt", BeautiScript.scriptArgument(new String[] {"-script", "a.txt"}));

@@ -342,7 +342,7 @@ public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandB
 				                    MRCAPrior prior = (MRCAPrior) m_beastObject;
 				                    prior.onlyUseTipsInput.setValue(src.isSelected(), prior);
 				                	if (src.isSelected()) {
-				                		enableTipSampling();
+				                		enableTipSampling(prior, doc);
 				                	} else {
 				                		disableTipSampling(m_beastObject, doc);
 				                	}
@@ -360,11 +360,13 @@ public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandB
         return e;
     }
 
-    // add TipDatesRandomWalker (if not present) and add to list of operators
-    private void enableTipSampling() {
+    /**
+     * Adds a TipDatesRandomWalker (if not present) for the taxon set of a tips-only prior to the
+     * list of operators. Called by the tips-only checkbox and by the mrca command of a script.
+     */
+    public static void enableTipSampling(MRCAPrior prior, BeautiDoc doc) {
     	// First, create/find the operator
     	TipDatesRandomWalker operator = null;
-    	MRCAPrior prior = (MRCAPrior) m_beastObject;
     	TaxonSet taxonset = prior.taxonsetInput.get();
     	taxonset.initAndValidate();
     	
