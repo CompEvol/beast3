@@ -833,20 +833,31 @@ public class BeautiScript {
         }
     }
 
-    /** Runs the script named after -script, or as the only argument, and exits: 0 if all went well, 1 otherwise. */
-    public static void main(String[] args) {
-        ProgramStatus.name = "BEAUti";
+    /**
+     * @return the script file among the arguments of BEAUti: the one after -script, or the only argument; null
+     *         if there is none or there is an argument that a script run does not take. -capture, which the
+     *         Mac application always passes, is for the window and is ignored.
+     */
+    public static String scriptArgument(String[] args) {
         String script = null;
         for (int i = 0; i < args.length; i++) {
-            if (args[i].equals("-script") && i + 1 < args.length) {
+            if (args[i].equals("-script") && i + 1 < args.length && script == null) {
                 script = args[++i];
+            } else if (args[i].equals("-capture")) {
+                continue;
             } else if (!args[i].startsWith("-") && script == null) {
                 script = args[i];
             } else {
-                System.err.println("Usage: beauti -script FILE");
-                System.exit(1);
+                return null;
             }
         }
+        return script;
+    }
+
+    /** Runs the script named after -script, or as the only argument, and exits: 0 if all went well, 1 otherwise. */
+    public static void main(String[] args) {
+        ProgramStatus.name = "BEAUti";
+        String script = scriptArgument(args);
         if (script == null) {
             System.err.println("Usage: beauti -script FILE");
             System.exit(1);
