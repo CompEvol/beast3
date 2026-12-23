@@ -27,7 +27,7 @@
 
     <!-- A prior on the distribution node heights defined given                  -->
     <!-- a Yule speciation process (a pure birth process).                       -->
-    <input spec='beast.base.spec.evolution.speciation.YuleModel' id="yule">
+    <input spec='beast.base.spec.evolution.speciation.YuleModel' type='unscaled' id="yule">
         <birthDiffRate idref="birthRate"/>
         <tree idref='tree'/>
     </input>

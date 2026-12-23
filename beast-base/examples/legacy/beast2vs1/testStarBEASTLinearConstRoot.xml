@@ -265,7 +265,7 @@
                 </distribution>
             </distribution>
 
-            <distribution id="SpeciesTreeDivergenceTimesPrior" spec="YuleModel" tree='@speciesTree'>
+            <distribution id="SpeciesTreeDivergenceTimesPrior" spec="YuleModel" type="unscaled" tree='@speciesTree'>
                 <birthDiffRate spec='parameter.RealParameter' id="birthRate" value='213.2021' lower='0' upper='10000'/>
             </distribution>
 

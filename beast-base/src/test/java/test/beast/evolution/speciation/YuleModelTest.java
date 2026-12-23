@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 	        Tree tree1 = new TreeParser("((A:1.0,B:1.0):1.0,C:2.0);",false);
 	        bdssm.setInputValue("tree", tree1);
+	        bdssm.setInputValue("type", "unscaled");   // the product of the node-age densities, no constant
 
 	        bdssm.setInputValue("birthDiffRate", new RealParameter("10."));
 	        bdssm.setInputValue("originHeight", new RealParameter("10."));

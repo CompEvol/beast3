@@ -22,7 +22,7 @@
 
     <!-- A prior on the distribution node heights defined given                  -->
     <!-- a Yule speciation process (a pure birth process).                       -->
-    <input spec='BirthDeathGernhard08Model' id="birthDeath">
+    <input spec='BirthDeathGernhard08Model' type='unscaled' id="birthDeath">
         <birthDiffRate idref="birthRate"/>
         <relativeDeathRate idref='relativeDeathRate'/>
         <tree idref='tree'/>

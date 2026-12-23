@@ -33,9 +33,6 @@ import beast.base.core.Input.Validate;
 import beast.base.evolution.tree.TreeInterface;
 import beast.base.inference.parameter.RealParameter;
 
-import java.util.Arrays;
-
-import org.apache.commons.numbers.gamma.LogGamma;
 
 /** @deprecated replaced by {@link beast.base.spec.evolution.speciation.BirthDeathGernhard08Model}
  * Ported from Beast 1.6
@@ -57,11 +54,6 @@ import org.apache.commons.numbers.gamma.LogGamma;
 @Deprecated
 public class BirthDeathGernhard08Model extends YuleModel {
 
-    final static String[] TYPES = {"unscaled", "timesonly", "oriented", "labeled"};
-
-    final public Input<String> typeInput =
-            new Input<>("type", "tree type, should be one of " + Arrays.toString(TYPES) + " (default unscaled)",
-                    "unscaled", TYPES);
     final public Input<RealParameter> relativeDeathRateParameterInput =
             new Input<>("relativeDeathRate", "relative death rate parameter, mu/lambda in birth death model (turnover parameter)", Validate.REQUIRED);
     final public Input<RealParameter> sampleProbabilityInput =
@@ -70,18 +62,6 @@ public class BirthDeathGernhard08Model extends YuleModel {
     @Override
     public void initAndValidate() {
         super.initAndValidate();
-        final String typeName = typeInput.get().toLowerCase();
-        if (typeName.equals("unscaled")) {
-            type = TreeType.UNSCALED;
-        } else if (typeName.equals("timesonly")) {
-            type = TreeType.TIMESONLY;
-        } else if (typeName.equals("oriented")) {
-            type = TreeType.ORIENTED;
-        } else if (typeName.equals("labeled")) {
-            type = TreeType.LABELED;
-        } else {
-            throw new IllegalArgumentException("type '" + typeName + "' is not recognized. Should be one of unscaled, timesonly, oriented and labeled.");
-        }
     }
 
     @Override
@@ -89,43 +69,6 @@ public class BirthDeathGernhard08Model extends YuleModel {
         final double a = relativeDeathRateParameterInput.get().getValue();
         final double rho = (sampleProbabilityInput.get() == null ? 1.0 : sampleProbabilityInput.get().getValue());
         return calculateTreeLogLikelihood(tree, rho, a);
-    }
-
-    private TreeType type;
-
-    public enum TreeType {
-        UNSCALED,     // no coefficient 
-        TIMESONLY,    // n!
-        ORIENTED,     // n
-        LABELED,      // 2^(n-1)/(n-1)!
-                      // conditional on root: 2^(n-1)/n!(n-1)
-                      // conditional on origin: 2^(n-1)/n!
-    }
-
-    /**
-     * scaling coefficient of tree *
-     */
-    @Override
-	protected double logCoeff(final int taxonCount) {
-        switch (type) {
-            case UNSCALED:
-                break;
-            case TIMESONLY:
-                return LogGamma.value(taxonCount + 1);
-            case ORIENTED:
-                return Math.log(taxonCount);
-            case LABELED: {
-                final double two2nm1 = (taxonCount - 1) * Math.log(2.0);
-                if (conditionalOnRoot) {
-                    return two2nm1 - Math.log(taxonCount - 1) - LogGamma.value(taxonCount + 1);
-                } else if (conditionalOnOrigin) {
-                	return two2nm1 - LogGamma.value(taxonCount + 1);
-                } else {
-                    return two2nm1 - LogGamma.value(taxonCount);
-                }
-            }
-        }
-        return 0.0;
     }
 
 //    @Override
