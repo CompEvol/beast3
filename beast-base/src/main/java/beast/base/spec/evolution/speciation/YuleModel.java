@@ -1,6 +1,10 @@
 package beast.base.spec.evolution.speciation;
 
 
+import java.util.Arrays;
+
+import org.apache.commons.numbers.gamma.LogGamma;
+
 import beast.base.core.BEASTInterface;
 import beast.base.core.Description;
 import beast.base.core.Input;
@@ -40,6 +44,33 @@ public class YuleModel extends SpeciesTreeDistribution {
     final public Input<Boolean> conditionalOnRootInput =
             new Input<>("conditionalOnRoot", "Whether to condition on the root (default false)", false);
 
+    protected final static String[] TYPES = {"labeled", "unscaled", "timesonly", "oriented"};
+
+    final public Input<String> typeInput =
+            new Input<>("type", "the constant of the density, one of " + Arrays.toString(TYPES) + ". "
+                    + "labeled (default): the density of the labelled tree, topology and node ages, which "
+                    + "integrates to 1 over labelled trees as the coalescent priors do, so that tree priors "
+                    + "can be compared and averaged. "
+                    + "timesonly: the density of the node ages alone, summed over the n!(n-1)!/2^(n-1) ranked "
+                    + "labelled topologies. "
+                    + "unscaled: timesonly without its n! (the default before 2.8.0). "
+                    + "oriented: unscaled times n.",
+                    "labeled", TYPES);
+
+    /**
+     * The constant of the density, relative to the density f of the labelled tree.
+     */
+    public enum TreeType {
+        UNSCALED,     // no coefficient: f n!(n-1)!/2^(n-1) / n!
+        TIMESONLY,    // n!: the node ages alone, summed over the ranked labelled topologies
+        ORIENTED,     // n
+        LABELED,      // 2^(n-1)/(n-1)!: the labelled tree, integrates to 1 over labelled trees
+                      // conditional on root: 2^(n-1)/n!(n-1)
+                      // conditional on origin: 2^(n-1)/n!
+    }
+
+    protected TreeType type = TreeType.LABELED;
+
     protected boolean conditionalOnRoot;
     protected boolean conditionalOnOrigin;
 
@@ -51,6 +82,19 @@ public class YuleModel extends SpeciesTreeDistribution {
 
         if (conditionalOnRoot && conditionalOnOrigin) {
             throw new RuntimeException("ERROR: Cannot condition on both root and origin.");
+        }
+
+        final String typeName = typeInput.get().toLowerCase();
+        if (typeName.equals("unscaled")) {
+            type = TreeType.UNSCALED;
+        } else if (typeName.equals("timesonly")) {
+            type = TreeType.TIMESONLY;
+        } else if (typeName.equals("oriented")) {
+            type = TreeType.ORIENTED;
+        } else if (typeName.equals("labeled")) {
+            type = TreeType.LABELED;
+        } else {
+            throw new IllegalArgumentException("type '" + typeName + "' is not recognized. Should be one of labeled, unscaled, timesonly and oriented.");
         }
 
         // make sure that all tips are at the same height,
@@ -111,13 +155,33 @@ public class YuleModel extends SpeciesTreeDistribution {
     }
 
     /**
-     * default implementation, equivalent with unscaled tree in Gernhard 2008 model
+     * The log of the constant of the density for the tree type. With the default type, labeled,
+     * the density is that of the labelled tree and integrates to 1 over labelled trees: over the
+     * n!(n-1)!/2^(n-1) ranked labelled topologies and the node ages in increasing order (with
+     * conditionalOnRoot, over the trees with the given root age).
      *
      * @param taxonCount
      * @return
      */
     protected double logCoeff(final int taxonCount) {
-        //return logGamma(taxonCount + 1);?
+        switch (type) {
+            case UNSCALED:
+                break;
+            case TIMESONLY:
+                return LogGamma.value(taxonCount + 1);
+            case ORIENTED:
+                return Math.log(taxonCount);
+            case LABELED: {
+                final double two2nm1 = (taxonCount - 1) * Math.log(2.0);
+                if (conditionalOnRoot) {
+                    return two2nm1 - Math.log(taxonCount - 1) - LogGamma.value(taxonCount + 1);
+                } else if (conditionalOnOrigin) {
+                    return two2nm1 - LogGamma.value(taxonCount + 1);
+                } else {
+                    return two2nm1 - LogGamma.value(taxonCount);
+                }
+            }
+        }
         return 0.0;
     }
 

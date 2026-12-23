@@ -57,6 +57,8 @@ Genuinely new components not present in BEAST 2:
 - **Operator input types narrowed** — spec operators accept typed parameters (e.g., `RealVectorParam` instead of `RealParameter`), `Scalable` instead of raw `StateNode`.
 - **`DeltaExchangeOperator`** — adds typed inputs (`rvparameter`, `ivparameter`, `rsparameter`, `isparameter`) alongside the legacy untyped input.
 
+- **`YuleModel` and `BirthDeathGernhard08Model` are densities of the labelled tree by default** — `type` now defaults to `labeled` (was `unscaled`) and `YuleModel` has the `type` input too. With `labeled` the density is that of the labelled tree, topology and node ages, and integrates to 1 over labelled trees, as the coalescent priors do; before, the default was the density of the node ages alone without its `n!`, which exceeds the labelled density by `(n-1)!/2^(n-1)`, so a marginal likelihood under Yule or birth-death could not be compared with one under a coalescent prior. Inference under one prior with a fixed number of taxa is unchanged; logged prior and posterior values shift by that constant. `type="unscaled"` gives the old values (#408).
+
 ## Package System
 
 - **`module-info.java` service discovery** (primary) — packages declare `provides beast.base.core.BEASTInterface with ...` in their module descriptor. BEAST scans module descriptors in the boot layer and plugin layers at startup.

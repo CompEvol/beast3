@@ -257,11 +257,11 @@
                 </distribution>
             </distribution>
 
-            <distribution id="SpeciesTreeDivergenceTimesPrior" spec="YuleModel" tree='@speciesTree'>
+            <distribution id="SpeciesTreeDivergenceTimesPrior" spec="YuleModel" type="unscaled" tree='@speciesTree'>
                 <birthDiffRate spec='parameter.RealParameter' id="birthRate" value='213.2021' lower='0' upper='10000'/>
             </distribution>
             <!--
-                        <distribution id="SpeciesTreeDivergenceTimesPrior" spec="speciation.BirthDeathGernhard08Model" tree='@speciesTree'>
+                        <distribution id="SpeciesTreeDivergenceTimesPrior" spec="speciation.BirthDeathGernhard08Model" type="unscaled" tree='@speciesTree'>
                             <birthDiffRate spec='parameter.RealParameter' id="birthRate" value='1' lower='0' upper='10000' />
                             <relativeDeathRate spec='parameter.RealParameter' id="relativeDeathRate" value='0.5' lower='0' upper='1' />
                         </distribution>
