@@ -198,6 +198,9 @@ public class TreeParser extends Tree implements StateNodeInitialiser {
 	        	m_nodes[i] = nodes[i];
 	        	nodes[i].setNr(i);
 	        }
+	        // the stored nodes were made before the sort: make them again, so that
+	        // they have the ids of the nodes they are stored for
+	        initArrays();
         }
         
         
