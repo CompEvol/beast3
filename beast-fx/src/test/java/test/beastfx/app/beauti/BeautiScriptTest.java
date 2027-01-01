@@ -232,6 +232,73 @@ public class BeautiScriptTest {
                 () -> run(start + "taxset s = 'a|2000';\nmrca s tipsonly;\nprior s = Uniform nosuchinput=1;\n")).line);
     }
 
+    /** Two alignments of the same four taxa, in files first.fasta and second.fasta. */
+    private String two() throws Exception {
+        String[] taxa = {"a", "b", "c", "d"};
+        String[][] sites = {{"ACGTACGTAC", "ACGTACGTAA", "ACGAACGTAA", "TCGAACGTAA"}, {"GGTTCCAA", "GGTTCCAT", "GGTACCAT", "GCTACCAT"}};
+        String script = "";
+        for (int k = 0; k < 2; k++) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < taxa.length; i++) {
+                b.append('>').append(taxa[i]).append('\n').append(sites[k][i]).append('\n');
+            }
+            Path file = dir.resolve(k == 0 ? "first.fasta" : "second.fasta");
+            Files.writeString(file, b.toString());
+            script += "import fasta nucleotide '" + file.toAbsolutePath() + "';\n";
+        }
+        return script;
+    }
+
+    private static int count(String text, String part) {
+        return text.split(java.util.regex.Pattern.quote(part), -1).length - 1;
+    }
+
+    @Test
+    public void linkTreeGivesThePartitionsOneTreeAndUnlinkGivesEachItsOwn() throws Exception {
+        run(two() + "save apart.xml;\n");
+        String apart = Files.readString(dir.resolve("apart.xml"));
+        assertEquals(1, count(apart, "id=\"Tree.t:first\""), "a tree of the first partition");
+        assertEquals(1, count(apart, "id=\"Tree.t:second\""), "and one of the second");
+
+        run(two() + "link tree first second;\nsave linked.xml;\n");
+        String linked = Files.readString(dir.resolve("linked.xml"));
+        assertEquals(1, count(linked, "id=\"Tree.t:first\""), "the tree of the first partition");
+        assertFalse(linked.contains("Tree.t:second"), "the tree of the second partition is not in the analysis");
+        assertFalse(linked.contains(".t:second"), "nor its tree prior, its parameters and its operators");
+        assertTrue(linked.contains("id=\"SiteModel.s:second\"") && linked.contains(".c:second"), "the site model and the clock are its own");
+        assertTrue(count(linked, "@Tree.t:first") + count(linked, "idref=\"Tree.t:first\"") >= 2, "both likelihoods are on it");
+        new XMLParser().parseFile(dir.resolve("linked.xml").toFile());
+
+        // with no partition named, all of them; unlink gives back the analysis of two trees
+        run(two() + "link tree;\nunlink tree second;\nsave again.xml;\n");
+        String again = Files.readString(dir.resolve("again.xml"));
+        assertEquals(1, count(again, "id=\"Tree.t:second\""), "the second partition has its tree again");
+        assertTrue(again.contains("YuleModel.t:second"), "and its tree prior");
+        new XMLParser().parseFile(dir.resolve("again.xml").toFile());
+    }
+
+    @Test
+    public void linkSiteAndLinkClockShareTheModelOfTheFirstPartition() throws Exception {
+        run(two() + "link site first second;\nlink clock first second;\nsave out.xml;\n");
+        String xml = Files.readString(dir.resolve("out.xml"));
+        assertFalse(xml.contains(".s:second"), "one site model");
+        assertFalse(xml.contains(".c:second"), "one clock model");
+        assertEquals(1, count(xml, "id=\"Tree.t:second\""), "the trees are apart");
+        new XMLParser().parseFile(dir.resolve("out.xml").toFile());
+    }
+
+    @Test
+    public void mistakesInLinkAreErrorsWithALine() throws Exception {
+        String two = two();
+        ScriptException e = assertThrows(ScriptException.class, () -> run(two + "link tree first third;\n"));
+        assertEquals(3, e.line);
+        assertTrue(e.getMessage().contains("first, second"), e.getMessage());
+        e = assertThrows(ScriptException.class, () -> run(two + "link branch first second;\n"));
+        assertTrue(e.getMessage().contains("site|clock|tree"), e.getMessage());
+        e = assertThrows(ScriptException.class, () -> run(two + "link tree first;\n"));
+        assertTrue(e.getMessage().contains("two partitions"), e.getMessage());
+    }
+
     @Test
     public void theScriptIsFoundAmongTheArgumentsAndCaptureIsIgnored() {
         assertEquals("a.txt", BeautiScript.scriptArgument(new String[] {"-script", "a.txt"}));

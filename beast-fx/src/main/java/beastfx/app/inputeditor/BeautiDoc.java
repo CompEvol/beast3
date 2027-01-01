@@ -16,6 +16,9 @@ import beast.base.evolution.tree.TreeInterface;
 import beast.base.inference.CompoundDistribution;
 import beast.base.inference.Distribution;
 import beast.base.inference.MCMC;
+import beast.base.evolution.sitemodel.SiteModelInterface;
+import beast.base.inference.State;
+import beast.base.spec.evolution.sitemodel.SiteModel;
 import beast.base.inference.StateNode;
 import beast.base.inference.distribution.Prior;
 import beast.base.inference.parameter.Parameter;
@@ -2186,6 +2189,216 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
         }
         Log.warning.println("PARTITIONS0:\n");
         Log.warning.println(Arrays.toString(currentPartitions));
+    }
+
+    /** @return the tree likelihoods of the partitions, in the order of the alignments */
+    public GenericTreeLikelihood[] getTreeLikelihoods() {
+        CompoundDistribution likelihood = (CompoundDistribution) pluginmap.get("likelihood");
+        GenericTreeLikelihood[] likelihoods = new GenericTreeLikelihood[alignments.size()];
+        for (int i = 0; i < likelihoods.length; i++) {
+            likelihoods[i] = (GenericTreeLikelihood) likelihood.pDistributions.get().get(i);
+        }
+        return likelihoods;
+    }
+
+    /**
+     * Gives a partition the site model, the clock model or the tree of a name: that of another partition, which
+     * links the two, or, if no partition has a model of that name, a copy of its own under that name, which
+     * unlinks it. This is what the Link and Unlink buttons of the Partitions panel do, and what the link and
+     * unlink commands of a script do.
+     *
+     * @param partitionID SITEMODEL_PARTITION, CLOCKMODEL_PARTITION or TREEMODEL_PARTITION
+     * @param rowNr       the number of the partition, in the order of the alignments
+     * @param partition   the name of the model the partition is to have
+     * @return the name of the model the partition has afterwards
+     * @throws IllegalArgumentException if the models cannot be linked
+     */
+    public String setPartitionModel(int partitionID, int rowNr, String partition) {
+        GenericTreeLikelihood[] likelihoods = getTreeLikelihoods();
+		int partitionNr = getPartitionNr(partition, partitionID);
+		GenericTreeLikelihood treeLikelihood = null;
+		if (partitionNr >= 0) {
+			// we ar linking
+			treeLikelihood = likelihoods[partitionNr];
+		}
+
+		boolean needsRePartition = false;
+		
+		PartitionContext oldContext = PartitionContextUtil.newPartitionContext(likelihoods[rowNr]);
+		// the names of the partition, with the new name of the model that changes
+		PartitionContext names = partitionNames.get(rowNr);
+		PartitionContext context = new PartitionContext(names.partition,
+				partitionID == SITEMODEL_PARTITION ? partition : names.siteModel,
+				partitionID == CLOCKMODEL_PARTITION ? partition : names.clockModel,
+				partitionID == TREEMODEL_PARTITION ? partition : names.tree);
+
+		switch (partitionID) {
+		case SITEMODEL_PARTITION: {
+			SiteModelInterface siteModel = null;
+			if (treeLikelihood != null) { 
+				siteModel = treeLikelihood.siteModelInput.get();
+			} else {
+				siteModel = (SiteModel) pluginmap.get("SiteModel.s:" + partition);
+				if (siteModel != likelihoods[rowNr].siteModelInput.get()) {
+					try {
+					// getMCMC() (not a plain (MCMC) mcmc.get() cast) so this doesn't
+					// throw ClassCastException when a wrapper Runnable like PathSampler is active.
+					siteModel = (SiteModel.Base) BeautiDoc.deepCopyPlugin((BEASTInterface) likelihoods[rowNr].siteModelInput.get(),
+							likelihoods[rowNr], getMCMC(), oldContext, context, this, null);
+					} catch (RuntimeException e) {
+						throw new IllegalArgumentException("Could not clone site model: " + e.getMessage(), e);
+					}
+				}
+			}
+			SiteModelInterface target = likelihoods[rowNr].siteModelInput.get();
+			if (target instanceof SiteModel.Base && siteModel instanceof SiteModel.Base) {
+				if (!((SiteModel.Base)target).substModelInput.canSetValue(((SiteModel.Base)siteModel).substModelInput.get(), (SiteModel.Base) target)) {
+					throw new IllegalArgumentException("Cannot link site model: substitution models (" + 
+							((SiteModel.Base)target).substModelInput.get().getClass().toString() + " and " +
+							((SiteModel.Base)siteModel).substModelInput.get().getClass().toString() +
+							") are incompatible");
+				}
+			} else {
+				throw new IllegalArgumentException("Don't know how to link this site model");
+			}
+			needsRePartition = (likelihoods[rowNr].siteModelInput.get() != siteModel);
+			likelihoods[rowNr].siteModelInput.setValue(siteModel, likelihoods[rowNr]);
+
+			partition = ((BEASTInterface)likelihoods[rowNr].siteModelInput.get()).getID();
+			partition = BeautiDoc.parsePartition(partition);
+			setCurrentPartition(BeautiDoc.SITEMODEL_PARTITION, rowNr, partition);
+		}
+			break;
+		case CLOCKMODEL_PARTITION: {
+			BranchRateModel clockModel = null;
+			if (treeLikelihood != null) { 
+				clockModel = treeLikelihood.branchRateModelInput.get();
+			} else {
+				clockModel = getClockModel(partition);
+				if (clockModel != likelihoods[rowNr].branchRateModelInput.get()) {
+					try {
+						clockModel = (BranchRateModel) BeautiDoc.deepCopyPlugin(likelihoods[rowNr].branchRateModelInput.get(),
+							likelihoods[rowNr], getMCMC(), oldContext, context, this, null);
+					} catch (RuntimeException e) {
+						throw new IllegalArgumentException("Could not clone clock model: " + e.getMessage(), e);
+					}
+				}
+			}
+			// make sure that *if* the clock model has a tree as input, it is
+			// the same as
+			// for the likelihood
+			TreeInterface tree = null;
+			for (Input<?> input : ((BEASTInterface) clockModel).listInputs()) {
+				if (input.getName().equals("tree")) {
+					tree = (TreeInterface) input.get();
+				}
+
+			}
+			if (tree != null && tree != likelihoods[rowNr].treeInput.get()) {
+				throw new IllegalArgumentException("Cannot link clock model with different trees");
+			}
+
+			needsRePartition = (likelihoods[rowNr].branchRateModelInput.get() != clockModel);
+			likelihoods[rowNr].branchRateModelInput.setValue(clockModel, likelihoods[rowNr]);
+			partition = likelihoods[rowNr].branchRateModelInput.get().getID();
+			partition = BeautiDoc.parsePartition(partition);
+			setCurrentPartition(BeautiDoc.CLOCKMODEL_PARTITION, rowNr, partition);
+		}
+			break;
+		case TREEMODEL_PARTITION: {
+			TreeInterface tree = null;
+			if (treeLikelihood != null) { 
+				tree = treeLikelihood.treeInput.get();
+			} else {
+				tree = (TreeInterface) pluginmap.get("Tree.t:" + partition);
+				if (tree != likelihoods[rowNr].treeInput.get()) {
+					try {
+						tree = (TreeInterface) BeautiDoc.deepCopyPlugin((BEASTInterface) likelihoods[rowNr].treeInput.get(), likelihoods[rowNr],
+							getMCMC(), oldContext, context, this, null);
+					} catch (RuntimeException e) {
+						throw new IllegalArgumentException("Could not clone tree model: " + e.getMessage(), e);
+					}
+					
+					State state = (getMCMC()).startStateInput.get();
+					List<StateNode> stateNodes = new ArrayList<>();
+					stateNodes.addAll(state.stateNodeInput.get());
+					for (StateNode s : stateNodes) {
+						if (s.getID().endsWith(".t:" + oldContext.tree) && !(s instanceof TreeInterface)) {
+							try {
+								@SuppressWarnings("unused")
+								StateNode copy = (StateNode) BeautiDoc.deepCopyPlugin(s, likelihoods[rowNr], getMCMC(), oldContext, context, this, null);
+							} catch (RuntimeException e) {
+								throw new IllegalArgumentException("Could not clone tree model: " + e.getMessage(), e);
+							}
+
+						}
+					}
+				}
+			}
+			// sanity check: make sure taxon sets are compatible
+			Taxon.assertSameTaxa(tree.getID(), tree.getTaxonset().getTaxaNames(),
+					likelihoods[rowNr].dataInput.get().getID(), likelihoods[rowNr].dataInput.get().getTaxaNames());
+
+			needsRePartition = (likelihoods[rowNr].treeInput.get() != tree);
+			if (needsRePartition) {
+				TreeInterface oldTree = likelihoods[rowNr].treeInput.get();
+				List<TreeInterface> tModels = new ArrayList<>();
+				for (GenericTreeLikelihood likelihood : likelihoods) {
+					if (likelihood.treeInput.get() == oldTree) {
+						tModels.add(likelihood.treeInput.get());
+					}
+				}
+				if (tModels.size() == 1) {
+					// remove old tree from model
+					((BEASTInterface)oldTree).setInputValue("estimate", false);
+                	// use toArray to prevent ConcurrentModificationException
+					for (Object beastObject : BEASTInterface.getOutputs(oldTree).toArray()) { //.toArray(new BEASTInterface[0])) {
+						for (Input<?> input : ((BEASTInterface)beastObject).listInputs()) {
+							try {
+							if (input.get() == oldTree) {
+								if (input.getRule() != Input.Validate.REQUIRED) {
+									input.setValue(tree/*null*/, (BEASTInterface) beastObject);
+								//} else {
+									//input.setValue(tree, (BEASTInterface) beastObject);
+								}
+							} else if (input.get() instanceof List) {
+								@SuppressWarnings("unchecked")
+								List<TreeInterface> list = (List<TreeInterface>) input.get();
+								if (list.contains(oldTree)) { // && input.getRule() != Validate.REQUIRED) {
+									list.remove(oldTree);
+									if (!list.contains(tree)) {
+										list.add(tree);
+									}
+								}
+							}
+							} catch (Exception e) {
+								e.printStackTrace();
+							}
+						}
+					}
+				}
+			}
+			likelihoods[rowNr].treeInput.setValue(tree, likelihoods[rowNr]);
+			partition = likelihoods[rowNr].treeInput.get().getID();
+			partition = BeautiDoc.parsePartition(partition);
+			setCurrentPartition(BeautiDoc.TREEMODEL_PARTITION, rowNr, partition);
+		}
+		}
+		if (needsRePartition) {
+			List<BeautiSubTemplate> templates = new ArrayList<>();
+			templates.add(beautiConfig.partitionTemplate.get());
+			templates.addAll(beautiConfig.subTemplates);
+			// keep applying rules till model does not change
+			setUpActivePlugins();
+			int n;
+			do {
+				n = posteriorPredecessors.size();
+				applyBeautiRules(templates, false, oldContext);
+				setUpActivePlugins();
+			} while (n != posteriorPredecessors.size());
+			determinePartitions();
+		}
+        return partition;
     }
 
     public int getPartitionNr(String partition, int partitionID) {
