@@ -187,6 +187,22 @@ public class BeautiScriptTest {
     }
 
     @Test
+    public void theKindOfAnMrcaPriorIsOneOfTheAddPriorButton() throws Exception {
+        // the kind by its name in the dialog of the button; that of BEAUti is the one without kind
+        String start = "import fasta nucleotide '" + dated() + "';\ndates after-last=|;\ntaxset oldest = 'a|2000';\n";
+        run(start + "mrca oldest tipsonly kind='MRCA prior';\nsave named.xml;\n");
+        String xml = Files.readString(dir.resolve("named.xml"));
+        assertTrue(xml.contains("id=\"oldest.prior\"") && xml.contains("tipsonly=\"true\""), "the prior");
+        assertTrue(xml.contains("id=\"tipDatesSampler.oldest\"") && xml.contains("TipDatesRandomWalker"), "the operator on the date");
+        new XMLParser().parseFile(dir.resolve("named.xml").toFile());
+        ScriptException e = assertThrows(ScriptException.class, () -> run(start + "mrca oldest tipsonly kind='No such prior';\n"));
+        assertEquals(4, e.line);
+        assertTrue(e.getMessage().contains("the kinds are") && e.getMessage().contains("MRCA prior"), e.getMessage());
+        e = assertThrows(ScriptException.class, () -> run(start + "mrca oldest kind;\n"));
+        assertTrue(e.getMessage().contains("[kind=KIND]"), e.getMessage());
+    }
+
+    @Test
     public void anMrcaPriorWithoutTipsonlyHasNoOperatorOnDates() throws Exception {
         run("import fasta nucleotide '" + dated() + "';\n"
                 + "taxset pair = 'a|2000' 'b|2001.5';\n"
