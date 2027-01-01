@@ -72,6 +72,9 @@ import beast.base.spec.inference.distribution.TensorDistribution;
  * taxset NAME = TAXON TAXON ...;            a set of taxa
  * mrca NAME [tipsonly] [monophyletic];      a prior on the taxon set NAME, called NAME.prior; with tipsonly the
  *                                           dates of its tips are sampled. Its distribution: choose NAME.prior.distr = ...
+ * mrca NAME ... kind='KIND';                the same with the kind of prior that a package adds to the + button of the
+ *                                           Priors panel, by its name in the dialog of that button, as
+ *                                           kind='Sampled Ancestors MRCA prior'; without kind, 'MRCA prior'
  * describe;                                 list what can be chosen and what is estimated
  * save FILE;                                write the analysis file
  * </pre>
@@ -312,19 +315,25 @@ public class BeautiScript {
                 taxset(command, w.get(1), w.subList(3, w.size()));
             }
             case "mrca" -> {
-                need(command, w.size() >= 2, "expected: mrca NAME [tipsonly] [monophyletic]");
+                String expected = "expected: mrca NAME [tipsonly] [monophyletic] [kind=KIND]";
+                need(command, w.size() >= 2, expected);
                 open(command);
                 boolean tipsOnly = false, monophyletic = false;
-                for (String flag : w.subList(2, w.size())) {
+                String kind = null;
+                for (int i = 2; i < w.size(); i++) {
+                    String flag = w.get(i);
                     if (flag.equalsIgnoreCase("tipsonly")) {
                         tipsOnly = true;
                     } else if (flag.equalsIgnoreCase("monophyletic")) {
                         monophyletic = true;
+                    } else if (flag.equalsIgnoreCase("kind") && i + 2 < w.size() && w.get(i + 1).equals("=")) {
+                        kind = w.get(i + 2);
+                        i += 2;
                     } else {
-                        throw new ScriptException(command.line, "expected: mrca NAME [tipsonly] [monophyletic]", null);
+                        throw new ScriptException(command.line, expected, null);
                     }
                 }
-                mrca(command, w.get(1), tipsOnly, monophyletic);
+                mrca(command, w.get(1), tipsOnly, monophyletic, kind);
             }
             case "describe" -> {
                 need(command, w.size() == 1, "expected: describe");
@@ -386,6 +395,34 @@ public class BeautiScript {
     private static String modelName(PartitionContext context, int type) {
         return type == BeautiDoc.SITEMODEL_PARTITION ? context.siteModel
                 : type == BeautiDoc.CLOCKMODEL_PARTITION ? context.clockModel : context.tree;
+    }
+
+    /**
+     * The kind of prior of the + button of the Priors panel with this name in its dialog: the providers are those
+     * the panel finds (PriorListInputEditor). Without a name, the MRCA prior of BEAUti.
+     */
+    private PriorProvider priorProvider(Command command, String kind) {
+        if (kind == null) {
+            return new MRCAPriorProvider();
+        }
+        List<String> kinds = new ArrayList<>();
+        PriorProvider found = null;
+        for (String className : new TreeSet<>(beastfx.app.util.Utils.loadService(PriorProvider.class))) {
+            try {
+                PriorProvider provider = (PriorProvider) beast.pkgmgmt.BEASTClassLoader.forName(className)
+                        .getDeclaredConstructor().newInstance();
+                kinds.add(provider.getDescription());
+                if (provider.getDescription().equalsIgnoreCase(kind)) {
+                    found = provider;
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // a provider that cannot be made is not offered
+            }
+        }
+        if (found == null) {
+            throw new ScriptException(command.line, "no kind of prior '" + kind + "'; the kinds are: " + String.join(", ", kinds), null);
+        }
+        return found;
     }
 
     private static void need(Command command, boolean condition, String message) {
@@ -793,7 +830,8 @@ public class BeautiScript {
      * The + button of the Priors panel with an MRCA prior (MRCAPriorProvider), and its tips-only and
      * monophyletic checkboxes (MRCAPriorInputEditor).
      */
-    private void mrca(Command command, String name, boolean tipsOnly, boolean monophyletic) {
+    private void mrca(Command command, String name, boolean tipsOnly, boolean monophyletic, String kind) {
+        PriorProvider provider = priorProvider(command, kind);
         need(command, doc.pluginmap.get(name) instanceof TaxonSet, "there is no taxon set " + name + ": make it with taxset");
         need(command, !doc.pluginmap.containsKey(name + ".prior"), "there is already a prior " + name + ".prior");
         need(command, doc.pluginmap.get("prior") instanceof CompoundDistribution, "the analysis has no prior");
@@ -810,7 +848,9 @@ public class BeautiScript {
         args.add(taxonSet);
         args.add(null);
         args.add(BeautiDoc.parsePartition(tree.getID()));
-        List<Distribution> made = new MRCAPriorProvider().createDistribution(doc, args);
+        List<Distribution> made = provider.createDistribution(doc, args);
+        need(command, made != null && made.size() == 1 && made.get(0) instanceof MRCAPrior,
+                "the kind '" + provider.getDescription() + "' did not make a prior on a taxon set");
         MRCAPrior prior = (MRCAPrior) made.get(0);
         prior.isMonophyleticInput.setValue(monophyletic, prior);
         prior.onlyUseTipsInput.setValue(tipsOnly, prior);
@@ -818,7 +858,8 @@ public class BeautiScript {
         all.pDistributions.setValue(prior, all);
         BEASTObjectPanel.addPluginToMap(prior, doc);
         if (tipsOnly) {
-            MRCAPriorInputEditor.enableTipSampling(prior, doc);
+            // what the tips-only checkbox of the editor of this kind of prior does
+            provider.setTipsOnly(prior, true, doc);
             for (BEASTInterface o : taxonSet.getOutputs()) {
                 if (o instanceof beast.base.evolution.operator.TipDatesRandomWalker) {
                     BEASTObjectPanel.addPluginToMap(o, doc);

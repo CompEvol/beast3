@@ -393,7 +393,7 @@ public class MRCAPriorInputEditor extends InputEditor.Base implements HasExpandB
 	}
 
     // remove TipDatesRandomWalker from list of operators
-	private static void disableTipSampling(BEASTInterface m_beastObject, BeautiDoc doc) {
+	public static void disableTipSampling(BEASTInterface m_beastObject, BeautiDoc doc) {
     	// First, find the operator
     	TipDatesRandomWalker operator = null;
     	MRCAPrior prior = (MRCAPrior) m_beastObject;

@@ -36,4 +36,23 @@ public interface PriorProvider {
 	default public boolean canProvidePrior(BeautiDoc doc) {
 		return true;
 	}
+
+	/**
+	 * What ticking or clearing the tips-only checkbox of a prior of this provider does to the analysis, besides
+	 * setting the input of the prior: by default the operator on the dates of the tips of its taxon set
+	 * (TipDatesRandomWalker) is added or removed, as for an MRCA prior. A provider whose trees need another
+	 * operator, such as trees with sampled ancestors, overrides this, so that a script (BeautiScript) adds
+	 * what the checkbox of its editor adds.
+	 * @param prior a prior that createDistribution of this provider made
+	 * @param tipsOnly whether the checkbox is ticked
+	 */
+	default public void setTipsOnly(Distribution prior, boolean tipsOnly, BeautiDoc doc) {
+		if (prior instanceof beast.base.spec.evolution.tree.MRCAPrior mrca) {
+			if (tipsOnly) {
+				beastfx.app.inputeditor.MRCAPriorInputEditor.enableTipSampling(mrca, doc);
+			} else {
+				beastfx.app.inputeditor.MRCAPriorInputEditor.disableTipSampling(mrca, doc);
+			}
+		}
+	}
 }
