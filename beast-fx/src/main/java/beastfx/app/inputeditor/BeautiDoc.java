@@ -2353,6 +2353,11 @@ public class BeautiDoc extends BEASTObject implements RequiredInputProvider {
 					((BEASTInterface)oldTree).setInputValue("estimate", false);
                 	// use toArray to prevent ConcurrentModificationException
 					for (Object beastObject : BEASTInterface.getOutputs(oldTree).toArray()) { //.toArray(new BEASTInterface[0])) {
+						// the starting tree of the old tree is not the starting tree of the tree it is linked to, which has its
+						// own: moved there, which of the two stayed in the analysis depended on the order of a set
+						if (beastObject instanceof beast.base.inference.StateNodeInitialiser) {
+							continue;
+						}
 						for (Input<?> input : ((BEASTInterface)beastObject).listInputs()) {
 							try {
 							if (input.get() == oldTree) {

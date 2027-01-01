@@ -263,7 +263,8 @@ public class BeautiScriptTest {
         run(two() + "link tree first second;\nsave linked.xml;\n");
         String linked = Files.readString(dir.resolve("linked.xml"));
         assertEquals(1, count(linked, "id=\"Tree.t:first\""), "the tree of the first partition");
-        assertFalse(linked.contains("Tree.t:second"), "the tree of the second partition is not in the analysis");
+        assertFalse(linked.contains("Tree.t:second"), "the tree of the second partition is not in the analysis: "
+                + linked.lines().filter(l -> l.contains("t:second")).map(String::strip).toList());
         assertFalse(linked.contains(".t:second"), "nor its tree prior, its parameters and its operators");
         assertTrue(linked.contains("id=\"SiteModel.s:second\"") && linked.contains(".c:second"), "the site model and the clock are its own");
         assertTrue(count(linked, "@Tree.t:first") + count(linked, "idref=\"Tree.t:first\"") >= 2, "both likelihoods are on it");
