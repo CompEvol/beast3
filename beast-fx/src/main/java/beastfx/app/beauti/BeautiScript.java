@@ -64,6 +64,11 @@ import beast.base.spec.inference.distribution.TensorDistribution;
  * dates after-last=CHAR;                    tip dates from the taxon names; also before-first=CHAR, regex=PATTERN
  *                                           options of dates: format=PATTERN (e.g. yyyy-M-dd), unit=year|month|day,
  *                                           direction=forward|backward (since some time in the past, or before the present)
+ * link tree PARTITION PARTITION ...;        the partitions share the tree of the first, as the Link Trees button of the
+ *                                           Partitions panel with those rows selected; also link site, link clock;
+ *                                           with no partition named, all of them
+ * unlink tree PARTITION ...;                each of the partitions has a tree of its own again; also unlink site,
+ *                                           unlink clock; with no partition named, all of them
  * taxset NAME = TAXON TAXON ...;            a set of taxa
  * mrca NAME [tipsonly] [monophyletic];      a prior on the taxon set NAME, called NAME.prior; with tipsonly the
  *                                           dates of its tips are sampled. Its distribution: choose NAME.prior.distr = ...
@@ -296,6 +301,11 @@ public class BeautiScript {
                 open(command);
                 dates(command, options(command, 1, "file", "after-last", "before-first", "regex", "format", "unit", "direction"));
             }
+            case "link", "unlink" -> {
+                need(command, w.size() >= 2, "expected: " + command.name() + " site|clock|tree PARTITION PARTITION ...");
+                open(command);
+                link(command, w.get(1), w.subList(2, w.size()), command.name().equals("link"));
+            }
             case "taxset" -> {
                 need(command, w.size() >= 4 && w.get(2).equals("="), "expected: taxset NAME = TAXON TAXON ...");
                 open(command);
@@ -328,8 +338,54 @@ public class BeautiScript {
                 doc.save(file(w.get(1)));
             }
             default -> throw new ScriptException(command.line, "unknown command '" + w.get(0) + "'; the commands are: "
-                    + "template, import, load, choose, set, estimate, fix, treeprior, prior, dates, taxset, mrca, describe, save", null);
+                    + "template, import, load, choose, set, estimate, fix, treeprior, prior, dates, link, unlink, taxset, mrca, describe, save", null);
         }
+    }
+
+    /**
+     * Links the site models, the clock models or the trees of partitions, or gives each its own again, through
+     * the call on the document that the Link and Unlink buttons of the Partitions panel make.
+     */
+    private void link(Command command, String kind, List<String> names, boolean link) {
+        int type = switch (kind.toLowerCase()) {
+            case "site", "sitemodel" -> BeautiDoc.SITEMODEL_PARTITION;
+            case "clock", "clockmodel" -> BeautiDoc.CLOCKMODEL_PARTITION;
+            case "tree" -> BeautiDoc.TREEMODEL_PARTITION;
+            default -> throw new ScriptException(command.line, "expected: " + command.name()
+                    + " site|clock|tree PARTITION PARTITION ..., not '" + kind + "'", null);
+        };
+        List<String> partitions = new ArrayList<>();
+        for (PartitionContext context : doc.partitionNames) {
+            partitions.add(context.partition);
+        }
+        List<Integer> rows = new ArrayList<>();
+        for (String name : names.isEmpty() ? partitions : names) {
+            int row = partitions.indexOf(name);
+            if (row < 0) {
+                throw new ScriptException(command.line, "no partition '" + name + "'; the partitions are: "
+                        + String.join(", ", partitions), null);
+            }
+            if (!rows.contains(row)) {
+                rows.add(row);
+            }
+        }
+        if (link && rows.size() < 2) {
+            throw new ScriptException(command.line, "link needs two partitions or more", null);
+        }
+        for (int i = link ? 1 : 0; i < rows.size(); i++) {
+            int row = rows.get(i);
+            // the model of the first partition named, or the model of the name of the partition itself
+            String name = link ? modelName(doc.partitionNames.get(rows.get(0)), type) : partitions.get(row);
+            if (!name.equals(modelName(doc.partitionNames.get(row), type))) {
+                doc.setPartitionModel(type, row, name);
+            }
+        }
+        MRCAPriorInputEditor.customConnector(doc);
+    }
+
+    private static String modelName(PartitionContext context, int type) {
+        return type == BeautiDoc.SITEMODEL_PARTITION ? context.siteModel
+                : type == BeautiDoc.CLOCKMODEL_PARTITION ? context.clockModel : context.tree;
     }
 
     private static void need(Command command, boolean condition, String message) {
